@@ -1,0 +1,1532 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ff8fb3">
+  <title>Una pregunta especial</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --pink: #ff6e9e;
+      --rose: #ff3f83;
+      --cream: #fff4f2;
+      --gold: #ffe7a5;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+      background: #ff9fba;
+      color: var(--cream);
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
+    .vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 1;
+      background: radial-gradient(ellipse at 50% 42%, transparent 35%, rgba(85, 11, 48, .13) 100%);
+      transition: opacity 1.6s ease;
+    }
+    .vignette.night { opacity: .38; }
+    .start-screen {
+      position: fixed; inset: 0; z-index: 2; display: grid; place-items: center;
+      transition: opacity 1s ease, visibility 1s ease;
+    }
+    .start-screen.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .opening-layout { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(12px,2vh,22px); width:100%; text-align:center; }
+    .dedication {
+      max-width:min(92vw, 850px); margin:0; color:#fff1f8;
+      font-family:"UnifrakturMaguntia", "Old English Text MT", "Blackletter", Georgia, serif;
+      text-shadow:0 0 12px rgba(255,255,255,.56), 0 0 30px rgba(226,28,97,.63);
+    }
+    .dedication-top { font-size:clamp(25px,5vw,42px); line-height:1.05; }
+    .dedication-name { font-size:clamp(20px,4.5vw,34px); line-height:1.1; text-wrap:balance; }
+    .start-button {
+      position: relative; width: min(58vw, 440px); min-width: 190px; aspect-ratio: 1;
+      display: grid; place-items: center; border: 0; border-radius: 50%; padding: 0;
+      background: transparent; color: white; cursor: pointer; touch-action: manipulation;
+      filter: none;
+    }
+    .question-ui {
+      position: fixed; z-index: 3; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 24px 20px max(24px, env(safe-area-inset-bottom));
+      opacity: 0; visibility: hidden;
+      transition: opacity 1.05s ease, visibility 1.05s ease;
+      pointer-events: none;
+    }
+    .question-ui.is-visible { opacity: 1; visibility: visible; }
+    .question-title {
+      margin: 0; width: min(100%, 800px); max-width: 800px; color: #fff6fb; text-align: center;
+      font-family: Georgia, "Times New Roman", serif; font-size: clamp(28px, 5vw, 54px);
+      line-height: 1.12; font-weight: 500; letter-spacing: .012em;
+      text-shadow: 0 0 14px rgba(255, 186, 220, .72), 0 0 34px rgba(255, 58, 139, .6);
+
+    }
+    .button-dock {
+      position: relative; width: min(92vw, 520px); height: clamp(92px, 18vw, 128px); margin-top: clamp(19px, 4vh, 34px);
+      pointer-events: auto;
+    }
+    .choice-button {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      min-height: 54px; min-width: 104px; padding: 14px 29px; border-radius: 999px; border: 1px solid rgba(255,255,255,.65);
+      font: 700 19px/1 system-ui, sans-serif; cursor: pointer; touch-action: manipulation;
+      transition: left .28s cubic-bezier(.2,.8,.2,1), top .28s cubic-bezier(.2,.8,.2,1),
+        transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .25s ease, background .25s ease;
+      white-space: nowrap; -webkit-tap-highlight-color: transparent;
+    }
+    .choice-button:focus-visible, .start-button:focus-visible { outline: 3px solid white; outline-offset: 6px; }
+    #yes-button {
+      left: 35%; z-index: 2; color: #6d1644; background: linear-gradient(135deg, #fff9da, #ffd483 70%, #ffbd70);
+      box-shadow: 0 0 20px rgba(255, 226, 159, .66), 0 9px 28px rgba(255, 106, 160, .26);
+      transform: translate(-50%, -50%) scale(var(--yes-scale, 1)); transform-origin: center;
+    }
+    #yes-button:hover { box-shadow: 0 0 34px rgba(255, 239, 189, .92), 0 10px 35px rgba(255, 106, 160, .42); }
+    #no-button {
+      left: 68%; z-index: 3; color: #fff6fb; background: rgba(84, 29, 69, .58); backdrop-filter: blur(8px);
+      box-shadow: 0 7px 25px rgba(4, 1, 18, .27);
+    }
+    #no-button:hover { background: rgba(125, 40, 91, .8); }
+    .final-screen {
+      position: fixed; z-index: 4; inset: 0; display: grid; place-items: center; padding: 24px;
+      opacity: 0; visibility: hidden; transition: opacity .9s ease, visibility .9s ease;
+      background: radial-gradient(ellipse at 50% 52%, rgba(28, 8, 27, .34), rgba(0,0,0,.85) 70%);
+    }
+    .final-screen.is-visible { opacity: 1; visibility: visible; }
+    .final-content { max-width: 850px; text-align: center; }
+    .final-message {
+      margin: 0; min-height: 2.7em; color: #fff3f6; font: 500 clamp(28px, 6.3vw, 62px)/1.3 Georgia, "Times New Roman", serif;
+      text-shadow: 0 0 20px rgba(255, 112, 171, .7), 0 0 48px rgba(221, 48, 118, .48);
+    }
+    .caret { display: inline-block; width: .08em; height: .9em; margin-left: .1em; vertical-align: -.06em; background: #ffdce9; animation: blink .78s steps(2, start) infinite; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    .melt-layer { position:fixed; inset:0; z-index:5; overflow:hidden; pointer-events:none; opacity:0; visibility:hidden; }
+    .melt-layer.is-running { opacity:1; visibility:visible; }
+    .melt-layer canvas { display:block; width:100%; height:100%; }
+    .book-turn-button { display:none !important; }
+    .final-screen.is-dissolving { opacity:0; visibility:hidden; transition:none; }
+    .memory-sequence { position:fixed; z-index:6; inset:0; display:grid; place-items:center; overflow:hidden; padding:clamp(12px,3vw,34px);
+      background:radial-gradient(ellipse at 50% 54%,rgba(118,57,51,.34),transparent 46%),radial-gradient(ellipse at 50% 100%,rgba(179,117,73,.12),transparent 58%),linear-gradient(145deg,#10090e 0%,#1a1015 48%,#09070b 100%);
+      opacity:0; visibility:hidden; transition:opacity .9s ease,visibility .9s ease; }
+    .memory-sequence::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:.23;
+      background-image:radial-gradient(1px 1px at 14% 23%,rgba(255,232,192,.8) 0,transparent 100%),radial-gradient(1px 1px at 82% 17%,rgba(255,215,181,.65) 0,transparent 100%),radial-gradient(1px 1px at 72% 81%,rgba(255,232,192,.5) 0,transparent 100%),radial-gradient(1px 1px at 21% 77%,rgba(255,215,181,.55) 0,transparent 100%);
+      background-size:170px 170px,230px 230px,190px 190px,260px 260px; }
+    .memory-sequence.is-visible { opacity:1; visibility:visible; }
+    .memory-book-stage { position:relative; z-index:1; width:min(94vw,1160px); height:min(76vh,760px); min-height:350px; display:grid; place-items:center; perspective:2200px; }
+    .memory-book { position:relative; width:100%; height:100%; border:1px solid rgba(224,190,127,.88); border-radius:22px;
+      background:linear-gradient(135deg,#775047 0%,#45262a 22%,#211319 48%,#422126 78%,#70463f 100%);
+      box-shadow:0 42px 110px rgba(0,0,0,.68),0 0 48px rgba(189,128,82,.12),inset 0 1px 1px rgba(255,237,199,.22),inset 0 -12px 28px rgba(0,0,0,.3);
+      transform-style:preserve-3d; outline:none; }
+    .memory-book::before { content:""; position:absolute; z-index:12; inset:6px; border:1px solid rgba(232,202,148,.39); border-radius:16px; pointer-events:none; }
+    .book-spread { position:absolute; inset:13px; display:grid; grid-template-columns:1fr 1fr; overflow:hidden; border:1px solid rgba(67,39,30,.75); border-radius:10px;
+      background:#ead8b6; box-shadow:inset 0 1px 4px rgba(73,43,26,.48),0 8px 20px rgba(0,0,0,.22); transform-style:preserve-3d; }
+    .book-page { position:relative; min-width:0; overflow:hidden; color:#493328; background:linear-gradient(90deg,#dfc99f 0%,#f4e7ca 7%,#fff8e9 48%,#f0e1c3 100%); }
+    .book-page::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:.34;
+      background:repeating-linear-gradient(0deg,transparent 0 27px,rgba(131,95,60,.055) 28px,transparent 29px),linear-gradient(90deg,rgba(108,74,45,.12),transparent 13%,transparent 87%,rgba(127,92,57,.13)); }
+    .book-page-left { border-right:1px solid rgba(91,57,39,.26); box-shadow:inset -13px 0 24px rgba(89,57,38,.12); }
+    .book-page-right { border-left:1px solid rgba(255,248,229,.68); box-shadow:inset 13px 0 24px rgba(89,57,38,.1); }
+    .book-spine { position:absolute; z-index:3; top:0; bottom:0; left:50%; width:clamp(12px,2vw,28px); transform:translateX(-50%); pointer-events:none;
+      background:linear-gradient(90deg,rgba(83,50,35,.04),rgba(68,40,31,.32) 37%,rgba(255,242,209,.72) 50%,rgba(76,46,35,.27) 68%,rgba(83,50,35,.04)); }
+    .book-spine::before,.book-spine::after { content:""; position:absolute; left:50%; width:1px; height:28%; transform:translateX(-50%); background:linear-gradient(transparent,rgba(181,145,90,.56),transparent); }
+    .book-spine::before { top:8%; } .book-spine::after { bottom:8%; }
+    .book-page-dedication { position:absolute; inset:9% 12%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+    .book-page-dedication[hidden],.book-photo-mount[hidden],.book-page-flip[hidden],.book-turn-button[hidden] { display:none !important; }
+    .book-eyebrow { margin:0 0 18px; color:#9c7045; font:600 clamp(9px,1.2vw,12px)/1.2 system-ui,sans-serif; letter-spacing:.28em; text-transform:uppercase; }
+    .book-page-title { margin:0; color:#613f31; font:500 clamp(22px,3.5vw,40px)/1.12 Georgia,"Times New Roman",serif; letter-spacing:.018em; text-wrap:balance; }
+    .book-divider { display:flex; align-items:center; gap:11px; width:74%; margin:22px 0; color:#ab8051; }
+    .book-divider::before,.book-divider::after { content:""; flex:1; height:1px; background:linear-gradient(90deg,transparent,#b49362,transparent); }
+    .book-divider span { font-size:16px; text-shadow:0 1px 0 #fff4d9; }
+    .book-page-note { max-width:25ch; margin:0; color:#816650; font:italic clamp(12px,1.55vw,17px)/1.65 Georgia,"Times New Roman",serif; }
+    .book-page-heart { margin-top:23px; color:#b26665; font:26px/1 Georgia,serif; text-shadow:0 2px 2px rgba(117,55,50,.12); }
+    .book-photo-mount,.book-leaf-mount { margin:0; }
+    .book-photo-mount { position:absolute; inset:11% 11% 12%; z-index:1; display:grid; grid-template-rows:minmax(0,1fr) auto; gap:clamp(5px,1vw,12px); padding:clamp(8px,1.5vw,16px) clamp(8px,1.5vw,16px) clamp(9px,1.4vw,15px);
+      border:1px solid rgba(211,193,158,.95); background:linear-gradient(145deg,#fffef9,#f3eee2 72%,#eae1d0); box-shadow:0 12px 28px rgba(71,49,35,.24),0 2px 4px rgba(69,46,31,.18);
+      transform:rotate(-.8deg); }
+    .book-page-left .book-photo-mount { transform:rotate(1deg); }
+    .book-photo-mount::before { content:""; position:absolute; z-index:2; top:-10px; left:50%; width:clamp(52px,9vw,98px); height:22px; transform:translateX(-50%) rotate(-1.5deg);
+      background:linear-gradient(180deg,rgba(255,247,219,.93),rgba(220,198,156,.78)); border:1px solid rgba(184,156,112,.42); box-shadow:0 2px 4px rgba(69,46,31,.12); }
+    .book-photo-window { position:relative; min-height:0; overflow:hidden; display:grid; place-items:center; border:1px solid rgba(123,96,68,.34);
+      background:radial-gradient(ellipse at 50% 45%,#f7f1e7,#ded4c2); box-shadow:inset 0 1px 9px rgba(72,54,37,.14); }
+    .book-photo-window img { display:block; width:100%; height:100%; padding:5px; object-fit:contain; object-position:center; }
+    .book-photo-caption { display:block; overflow:hidden; color:#90765a; font:italic clamp(10px,1.15vw,13px)/1.25 Georgia,"Times New Roman",serif; text-align:center; text-overflow:ellipsis; white-space:nowrap; }
+    .book-turn-button { position:absolute; z-index:6; top:50%; display:grid; place-items:center; width:clamp(34px,4.2vw,49px); height:clamp(48px,7vw,68px); padding:0; transform:translateY(-50%);
+      border:1px solid rgba(178,139,87,.34); border-radius:7px; color:#a78254; background:linear-gradient(145deg,rgba(255,251,234,.82),rgba(228,210,177,.52));
+      box-shadow:0 5px 14px rgba(87,57,34,.12); font:400 clamp(24px,3vw,36px)/1 Georgia,serif; cursor:pointer; opacity:.48; transition:opacity .3s ease,transform .3s ease,box-shadow .3s ease; touch-action:manipulation; }
+    .book-turn-button:hover,.book-turn-button:focus-visible { opacity:1; transform:translateY(-50%) scale(1.05); box-shadow:0 8px 18px rgba(87,57,34,.2); }
+    .book-turn-button:focus-visible { outline:2px solid #ad8554; outline-offset:3px; }
+    .book-turn-prev { left:3%; } .book-turn-next { right:3%; }
+    .memory-book { touch-action:pan-y; -webkit-user-select:none; user-select:none; }
+    .memory-book img { -webkit-user-drag:none; user-select:none; }
+    .book-page-flip { position:absolute; z-index:5; top:0; width:50%; height:100%; pointer-events:none; transform-style:preserve-3d; filter:drop-shadow(0 5px 8px rgba(47,28,22,.24)); }
+    .book-page-flip.is-forward { left:50%; transform-origin:left center; }
+    .book-page-flip.is-backward { left:0; transform-origin:right center; }
+    .book-page-flip.is-turning.is-forward { animation:book-page-forward 1.48s cubic-bezier(.64,.03,.27,.98) forwards; }
+    .book-page-flip.is-turning.is-backward { animation:book-page-backward 1.48s cubic-bezier(.64,.03,.27,.98) forwards; }
+    .book-leaf-face { position:absolute; inset:0; overflow:hidden; backface-visibility:hidden; background:linear-gradient(90deg,#f2e5c9,#fff9eb 48%,#e5d1ad); }
+    .book-leaf-face::before { content:""; position:absolute; z-index:3; inset:0; pointer-events:none; background:linear-gradient(90deg,rgba(104,73,48,.2),transparent 13%,transparent 87%,rgba(94,62,40,.12)); }
+    .book-leaf-face::after { content:""; position:absolute; z-index:4; inset:0; pointer-events:none; background:linear-gradient(90deg,rgba(255,252,237,.15),transparent 60%,rgba(73,49,33,.16)); }
+    .book-leaf-back { transform:rotateY(180deg); background:repeating-linear-gradient(0deg,transparent 0 27px,rgba(131,95,60,.045) 28px,transparent 29px),linear-gradient(90deg,#e9d8b8,#fff8e8 50%,#e9d8b8); }
+    .book-leaf-mount { position:absolute; inset:11% 11% 12%; display:grid; grid-template-rows:minmax(0,1fr) auto; gap:clamp(5px,1vw,12px); padding:clamp(8px,1.5vw,16px);
+      border:1px solid rgba(211,193,158,.95); background:linear-gradient(145deg,#fffef9,#f3eee2); box-shadow:0 10px 22px rgba(71,49,35,.2); transform:rotate(-.8deg); }
+    .book-leaf-window { min-height:0; overflow:hidden; display:grid; place-items:center; border:1px solid rgba(123,96,68,.34); background:#ede5d8; }
+    .book-leaf-window img { width:100%; height:100%; padding:5px; object-fit:contain; object-position:center; }
+    .book-cover { position:absolute; z-index:10; top:13px; right:13px; bottom:13px; left:50%; transform-origin:left center; transform:rotateY(0deg); transform-style:preserve-3d;
+      transition:transform 1.72s cubic-bezier(.68,.02,.24,1); will-change:transform; pointer-events:auto; }
+    .memory-book.is-open .book-cover { transform:rotateY(-164deg); pointer-events:none; }
+    .memory-book.is-opening .book-cover { pointer-events:auto; }
+    .book-cover-face { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden; backface-visibility:hidden; border:1px solid rgba(226,193,131,.76); }
+    .book-cover-front { color:#f0d9a8; background:radial-gradient(ellipse at 50% 40%,rgba(153,92,74,.32),transparent 54%),repeating-linear-gradient(35deg,rgba(255,226,174,.024) 0 1px,transparent 1px 5px),linear-gradient(142deg,#552b31,#2d1720 52%,#60383a);
+      box-shadow:inset 0 0 0 8px rgba(187,144,83,.12),inset 0 0 0 10px rgba(224,189,127,.38),inset 0 1px 18px rgba(0,0,0,.42); }
+    .book-cover-front::before,.book-cover-front::after { content:"✦"; position:absolute; display:grid; place-items:center; width:25px; height:25px; border:1px solid rgba(224,189,127,.64); border-radius:50%; color:#e6c98f; font-size:12px; }
+    .book-cover-front::before { top:20px; left:20px; } .book-cover-front::after { right:20px; bottom:20px; }
+    .book-cover-title { max-width:80%; margin:0; color:#f2dfb7; font:500 clamp(22px,3.5vw,40px)/1.12 Georgia,"Times New Roman",serif; text-align:center; letter-spacing:.035em; text-shadow:0 2px 7px rgba(0,0,0,.42); }
+    .book-cover-subtitle { max-width:82%; margin:18px 0 0; color:rgba(242,220,178,.76); font:600 clamp(8px,1vw,11px)/1.3 system-ui,sans-serif; letter-spacing:.24em; text-align:center; text-transform:uppercase; }
+    .book-cover-ornament { width:64%; height:1px; margin:22px 0; background:linear-gradient(90deg,transparent,#d8b77e,transparent); }
+    .book-cover-mark { color:#d7b87e; font:26px/1 Georgia,serif; }
+    .book-cover-inside { transform:rotateY(180deg); color:#725239; background:linear-gradient(90deg,#dfc99f,#fbf1d9 25%,#f4e5c5 100%); box-shadow:inset 0 0 0 8px rgba(153,110,59,.1),inset 0 0 0 10px rgba(180,143,88,.34); }
+    .book-cover-inside span { max-width:68%; font:italic clamp(15px,2vw,22px)/1.55 Georgia,"Times New Roman",serif; text-align:center; }
+    .book-live { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+    @keyframes book-page-forward { 0% { transform:rotateY(0deg); } 33% { box-shadow:-18px 0 26px rgba(45,28,21,.2); } 100% { transform:rotateY(-180deg); } }
+    @keyframes book-page-backward { 0% { transform:rotateY(0deg); } 33% { box-shadow:18px 0 26px rgba(45,28,21,.2); } 100% { transform:rotateY(180deg); } }
+    @keyframes heartbeat { 0%,100% { transform: scale(1); } 12% { transform: scale(1.065); } 23% { transform: scale(1); } 34% { transform: scale(1.035); } 48% { transform: scale(1); } }
+    @keyframes title-arrive { from { transform: translateY(16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes blink { to { visibility: hidden; } }
+    @keyframes melt-away { 0% { filter:blur(0); transform:translateY(0) scale(1); opacity:1; } 45% { filter:blur(7px); transform:translateY(18px) scaleY(1.22); opacity:.72; } 100% { filter:blur(20px); transform:translateY(100px) scaleY(1.8); opacity:0; } }
+    @keyframes melt-drip { 0% { height:0; transform:translateY(0); opacity:.95; } 48% { height:42vh; opacity:1; } 100% { height:115vh; transform:translateY(32vh); opacity:0; } }
+    @media (max-height: 620px) {
+      .question-title { font-size: clamp(25px, 4.7vw, 42px); }
+      .button-dock { margin-top: 12px; height: 82px; }
+      .choice-button { min-height: 48px; padding: 12px 24px; }
+    }
+    @media (max-width: 600px) {
+      .memory-book-stage { width:min(96vw,520px); height:min(71vh,620px); min-height:330px; }
+      .memory-book { border-radius:16px; }
+      .book-spread { inset:9px; }
+      .book-cover { top:9px; right:9px; bottom:9px; }
+      .book-photo-mount,.book-leaf-mount { inset:13% 7% 14%; padding:6px; gap:6px; }
+      .book-page-dedication { inset:7% 8%; }
+      .book-page-title { font-size:clamp(16px,5vw,28px); }
+      .book-cover-subtitle { font-size:8px; letter-spacing:.12em; }
+      .book-eyebrow { margin-bottom:12px; letter-spacing:.16em; }
+      .book-divider { margin:15px 0; }
+      .book-page-note { font-size:clamp(10px,2.8vw,14px); }
+      .book-page-heart { margin-top:15px; }
+      .book-turn-prev { left:1.5%; } .book-turn-next { right:1.5%; }
+    }
+    @media (max-height: 560px) {
+      .memory-book-stage { height:min(80vh,520px); min-height:230px; }
+      .book-page-dedication { inset:5% 8%; }
+      .book-divider { margin:12px 0; }
+      .book-page-note { line-height:1.4; }
+    }
+    .memory-book.is-open:not(.is-opening) .book-cover { visibility:hidden; }
+    .book-photo-note { max-width:26ch; margin:0; color:#674636; font:italic 500 clamp(15px,2.15vw,28px)/1.5 Georgia,"Times New Roman",serif; overflow-wrap:anywhere; }
+    .book-page-dedication .book-divider { margin:clamp(12px,2.5vh,26px) 0; }
+    .book-leaf-note,.book-front-note,.book-back-note { z-index:2; }
+    .book-front-note,.book-back-note,.book-back-mount[hidden],.book-leaf-mount[hidden] { display:none !important; }
+    .book-front-note:not([hidden]),.book-back-note:not([hidden]) { display:flex !important; }
+    .book-back-mount:not([hidden]) { display:grid; }
+    .book-front-note { z-index:6; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
+    .book-cover-inside span { overflow-wrap:anywhere; }
+    @media (max-width:600px) {
+      .book-photo-note { font-size:clamp(12px,3.5vw,18px); line-height:1.4; }
+      .book-page-dedication .book-divider { margin:10px 0; }
+    }
+    @media (max-height:560px) {
+      .book-photo-note { font-size:clamp(11px,2.7vh,17px); line-height:1.35; }
+      .book-page-dedication .book-divider { margin:7px 0; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div id="vignette" class="vignette" aria-hidden="true"></div>
+
+  <section id="start-screen" class="start-screen" aria-label="Inicio">
+    <div class="opening-layout">
+      <p class="dedication dedication-top">Para la señorita</p>
+      <button id="start-button" class="start-button" type="button" aria-label="Comenzar"></button>
+      <p class="dedication dedication-name">Samantha Antonia Lagos Avendaño</p>
+    </div>
+  </section>
+
+  <main id="question-ui" class="question-ui" aria-hidden="true">
+    <h1 class="question-title">¿Quieres Pololear Conmigo?</h1>
+    <div id="button-dock" class="button-dock">
+      <button id="yes-button" class="choice-button" type="button">Sí</button>
+      <button id="no-button" class="choice-button" type="button">No</button>
+    </div>
+  </main>
+
+  <section id="final-screen" class="final-screen" aria-hidden="true">
+    <div class="final-content">
+      <p id="final-message" class="final-message" aria-hidden="true"></p>
+      <p id="final-live" class="sr-only" aria-live="polite"></p>
+    </div>
+  </section>
+  <div id="melt-layer" class="melt-layer" aria-hidden="true"><canvas id="melt-canvas"></canvas></div>
+  <section id="memory-sequence" class="memory-sequence" aria-label="Libro de recuerdos" aria-hidden="true">
+    <div class="memory-book-stage">
+      <div id="memory-book" class="memory-book" tabindex="0" aria-label="Libro interactivo de fotografías">
+        <div class="book-spread">
+          <div class="book-page book-page-left">
+            <div id="book-dedication" class="book-page-dedication">
+              <p class="book-eyebrow">Una historia nuestra</p>
+              <h2 class="book-page-title">Pequeños instantes,<br>un amor inmenso</h2>
+              <div class="book-divider" aria-hidden="true"><span>✧</span></div>
+              <p class="book-page-note">Cada fotografía guarda un pedacito de todo lo bonito que hemos vivido.</p>
+              <span class="book-page-heart" aria-hidden="true">♡</span>
+            </div>
+            <figure id="book-left-mount" class="book-photo-mount" hidden>
+              <div class="book-photo-window"><img id="book-left-image" alt=""></div>
+              <figcaption id="book-left-caption" class="book-photo-caption">Guardado en el corazón</figcaption>
+            </figure>
+            <button id="book-prev" class="book-turn-button book-turn-prev" type="button" aria-label="Volver a la página anterior" hidden>‹</button>
+          </div>
+          <div class="book-page book-page-right">
+            <figure id="book-right-mount" class="book-photo-mount">
+              <div class="book-photo-window"><img id="book-right-image" alt=""></div>
+              <figcaption id="book-right-caption" class="book-photo-caption">Un instante para guardar</figcaption>
+            </figure>
+            <button id="book-next" class="book-turn-button book-turn-next" type="button" aria-label="Pasar a la página siguiente">›</button>
+          </div>
+          <span class="book-spine" aria-hidden="true"></span>
+          <div id="book-page-flip" class="book-page-flip" hidden aria-hidden="true">
+            <div class="book-leaf-face book-leaf-front">
+              <figure class="book-leaf-mount">
+                <div class="book-leaf-window"><img id="book-flip-image" alt=""></div>
+                <figcaption id="book-flip-caption" class="book-photo-caption">Un instante para guardar</figcaption>
+              </figure>
+              <div class="book-page-dedication book-front-note" hidden></div>
+            </div>
+            <div class="book-leaf-face book-leaf-back">
+              <div class="book-page-dedication book-back-note" hidden></div>
+              <figure class="book-leaf-mount book-back-mount" hidden>
+                <div class="book-leaf-window"><img id="book-flip-back-image" alt=""></div>
+                <figcaption id="book-flip-back-caption" class="book-photo-caption">Un instante para guardar</figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+        <div id="book-cover" class="book-cover" aria-hidden="true">
+          <div class="book-cover-face book-cover-front">
+            <span class="book-cover-mark" aria-hidden="true">✧</span>
+            <div class="book-cover-ornament"></div>
+            <h2 class="book-cover-title">Nuestra<br>historia</h2>
+            <p class="book-cover-subtitle">Samantha · recuerdos para siempre</p>
+            <div class="book-cover-ornament"></div>
+            <span class="book-cover-mark" aria-hidden="true">♡</span>
+          </div>
+          <div class="book-cover-face book-cover-inside"><span id="book-cover-note"></span></div>
+        </div>
+        <p id="book-live" class="book-live" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const startScreen = document.getElementById('start-screen');
+      const questionUI = document.getElementById('question-ui');
+      const finalScreen = document.getElementById('final-screen');
+      const finalMessage = document.getElementById('final-message');
+      const finalLive = document.getElementById('final-live');
+      const meltLayer = document.getElementById('melt-layer');
+      const memorySequence = document.getElementById('memory-sequence');
+      const vignette = document.getElementById('vignette');
+      const yesButton = document.getElementById('yes-button');
+      const noButton = document.getElementById('no-button');
+      const dock = document.getElementById('button-dock');
+      const message = 'Te amo con todo mi corazón, mi amorcito';
+      const photoNarration = 'Cada una de estas fotos cuenta una historia: la historia de un amor, la historia de un amor verdadero.';
+      const SUPABASE_CONFIG_KEY = 'romanticSupabaseConfig';
+      const SUPABASE_BUCKET = 'romantic-media';
+      const GENERATED_AUDIO_BASE = 'https://mfvpdnihgjmqszwfeexd.supabase.co/storage/v1/object/public/romantic-media/generated';
+      const GENERATED_LOVE_VOICE_URL = `${GENERATED_AUDIO_BASE}/te-amo.mp3`;
+      const GENERATED_NARRATOR_URL = `${GENERATED_AUDIO_BASE}/narrador.mp3`;
+      const LOCAL_LOVE_VOICE_URL = './voices/te-amo.mp3';
+      const LOCAL_NARRATOR_URL = './voices/narrador.mp3';
+      const DEFAULT_SUPABASE_CONFIG = {
+        url: 'https://mfvpdnihgjmqszwfeexd.supabase.co',
+        key: 'sb_publishable__yxdTCMTH5KjjLYDPQC05w_uIV-x5Qh'
+      };
+      const media = { background: null, voice: null, photos: [] };
+      let publicClient = null;
+      let backgroundAudio = null;
+      let voiceAudio = null;
+      let narrationAudio = null;
+      let voiceFinished = false;
+
+      let width = 0, height = 0, dpr = 1;
+      let scene = 'intro';
+      let sceneStarted = performance.now();
+      let previousFrame = sceneStarted;
+      let stars = [];
+      let sparks = [];
+      let heartFirework = null;
+      let yesAttempts = 0;
+      let typingTimer = null;
+
+      const rand = (min, max) => min + Math.random() * (max - min);
+      const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v));
+      const ease = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
+      const elapsed = (now) => (now - sceneStarted) / 1000;
+
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const count = Math.max(80, Math.round((width * height) / 10500));
+        stars = Array.from({ length: count }, () => ({
+          x: Math.random() * width, y: Math.random() * height,
+          r: rand(.35, 1.5), phase: rand(0, Math.PI * 2), speed: rand(.5, 1.7),
+          tint: Math.random() < .22 ? '255,197,223' : '226,225,255'
+        }));
+        if (scene === 'fireworks') {
+          const dockBox = dock.getBoundingClientRect();
+          const safeTop = Math.max(noButton.offsetHeight / 2 + 4, height - dockBox.top - noButton.offsetHeight / 2 - 8);
+          noButton.style.left = `${dockBox.width * .9}px`;
+          noButton.style.top = `${Math.max(noButton.offsetHeight / 2 + 4, safeTop)}px`;
+        }
+      }
+      window.addEventListener('resize', resize, { passive: true });
+      resize();
+
+      async function loadMedia() {
+        try {
+          let savedConfig = null;
+          try { savedConfig = JSON.parse(localStorage.getItem(SUPABASE_CONFIG_KEY) || 'null'); } catch (_) {}
+          const config = savedConfig || DEFAULT_SUPABASE_CONFIG;
+          if (!config?.url || !config?.key || !window.supabase?.createClient) return;
+          publicClient = window.supabase.createClient(config.url, config.key, { auth: { persistSession: false, autoRefreshToken: false } });
+          const { data, error } = await publicClient.from('media_assets')
+            .select('kind,path,file_name,sort_order').eq('is_active', true).order('sort_order', { ascending: true });
+          if (error) return;
+          const assets = data || [];
+          const urlFor = (path) => publicClient.storage.from(SUPABASE_BUCKET).getPublicUrl(path).data.publicUrl;
+          const background = assets.find(item => item.kind === 'background');
+          const voice = assets.find(item => item.kind === 'voice');
+          const photos = assets.filter(item => item.kind === 'photo');
+          let textByPath = new Map();
+          if (photos.length) {
+            try {
+              const { data: pageTexts, error: pageTextError } = await publicClient.from('album_page_texts')
+                .select('photo_path,message,caption').in('photo_path', photos.map(item => item.path));
+              if (!pageTextError) textByPath = new Map((pageTexts || []).map(item => [item.photo_path, item]));
+            } catch (_) { /* Old installations keep the built-in book text. */ }
+          }
+          media.background = background ? urlFor(background.path) : null;
+          media.voice = voice ? urlFor(voice.path) : null;
+          media.photos = photos.map(item => {
+            const pageText = textByPath.get(item.path);
+            return { url: urlFor(item.path), path: item.path, name: item.file_name,
+              message: pageText?.message, caption: pageText?.caption };
+          });
+          if (scene !== 'intro' && media.background && !backgroundAudio) startBackgroundAudio();
+        } catch (_) { /* The animation remains available if Supabase is not configured. */ }
+      }
+      loadMedia();
+
+      function setScene(name) {
+        scene = name;
+        sceneStarted = performance.now();
+        previousFrame = sceneStarted;
+        if (name === 'night') vignette.classList.add('night');
+      }
+
+      function startBackgroundAudio() {
+        if (!media.background) return;
+        try {
+          backgroundAudio = new Audio(media.background);
+          backgroundAudio.loop = true;
+          backgroundAudio.volume = .42;
+          backgroundAudio.play().catch(() => {});
+        } catch (_) { /* A browser may block or not support audio playback. */ }
+      }
+
+      function stopBackgroundAudio() {
+        if (!backgroundAudio) return;
+        backgroundAudio.pause();
+        backgroundAudio.currentTime = 0;
+      }
+
+      function getPreferredSpanishVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const spanishVoices = window.speechSynthesis.getVoices()
+          .filter(voice => /^es(?:[-_]|$)/i.test(voice.lang || ''));
+        const score = (voice) => {
+          const language = String(voice.lang || '').toLowerCase().replace('_', '-');
+          const name = String(voice.name || '').toLowerCase();
+          let value = language === 'es-cl' ? 12 : language.startsWith('es-mx') ? 11 : language.startsWith('es-') ? 9 : 6;
+          if (/natural|neural|enhanced|premium|online/.test(name)) value += 12;
+          else if (/google|microsoft/.test(name)) value += 5;
+          if (/compact|robot/.test(name)) value -= 10;
+          return value;
+        };
+        return spanishVoices.sort((a, b) => score(b) - score(a))[0] || null;
+      }
+
+      function makeSpanishUtterance(text, rate = .96, pitch = 1.02) {
+        const utterance = new SpeechSynthesisUtterance(text);
+        const voice = getPreferredSpanishVoice();
+        if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
+        else utterance.lang = 'es-CL';
+        utterance.rate = rate; utterance.pitch = pitch; utterance.volume = 1;
+        return utterance;
+      }
+
+      function narratePhotoStory(onComplete) {
+        let finished = false;
+        let fallbackStarted = false;
+        let localFallbackAttempted = false;
+        let watchdog = null;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          window.clearTimeout(watchdog);
+          if (narrationAudio) { narrationAudio.pause(); narrationAudio = null; }
+          onComplete();
+        };
+        const speakFallback = () => {
+          if (finished || fallbackStarted) return;
+          fallbackStarted = true;
+          if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) { finish(); return; }
+          const utterance = makeSpanishUtterance(photoNarration, .92, 1.01);
+          utterance.onend = finish;
+          utterance.onerror = finish;
+          window.speechSynthesis.cancel();
+          watchdog = window.setTimeout(() => { window.speechSynthesis.cancel(); finish(); }, 16000);
+          try { window.speechSynthesis.speak(utterance); } catch (_) { finish(); }
+        };
+        const tryLocalAudio = () => {
+          if (finished || localFallbackAttempted) return;
+          localFallbackAttempted = true;
+          if (narrationAudio) narrationAudio.pause();
+          try {
+            narrationAudio = new Audio(LOCAL_NARRATOR_URL);
+            narrationAudio.volume = 1;
+            narrationAudio.addEventListener('ended', finish, { once:true });
+            narrationAudio.addEventListener('error', speakFallback, { once:true });
+            const playing = narrationAudio.play();
+            if (playing?.catch) playing.catch(speakFallback);
+          } catch (_) { speakFallback(); }
+        };
+        try {
+          narrationAudio = new Audio(GENERATED_NARRATOR_URL);
+          narrationAudio.volume = 1;
+          narrationAudio.addEventListener('ended', finish, { once:true });
+          narrationAudio.addEventListener('error', tryLocalAudio, { once:true });
+          const playing = narrationAudio.play();
+          if (playing?.catch) playing.catch(tryLocalAudio);
+        } catch (_) { tryLocalAudio(); }
+      }
+
+      function createLiquidRenderer(snapshot) {
+        const gpu = document.createElement('canvas');
+        gpu.width = snapshot.width; gpu.height = snapshot.height;
+        const gl = gpu.getContext('webgl', { alpha:false, preserveDrawingBuffer:true });
+        if (!gl) return null;
+        const compile = (type, source) => {
+          const shader = gl.createShader(type);
+          gl.shaderSource(shader, source); gl.compileShader(shader);
+          if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+            gl.deleteShader(shader); return null;
+          }
+          return shader;
+        };
+        const vertex = compile(gl.VERTEX_SHADER, `
+          attribute vec2 position;
+          varying vec2 uv;
+          void main() {
+            uv = vec2(position.x * .5 + .5, .5 - position.y * .5);
+            gl_Position = vec4(position, 0., 1.);
+          }`);
+        const fragment = compile(gl.FRAGMENT_SHADER, `
+          precision highp float;
+          varying vec2 uv;
+          uniform sampler2D scene;
+          uniform float time;
+          float drip(float x, float center, float spread) {
+            float d = (x - center) / spread;
+            return exp(-d * d);
+          }
+          void main() {
+            float t = time;
+            float x = uv.x;
+            float fingers =
+              .68 * drip(x, .09, .035) + .96 * drip(x, .255, .024) +
+              .60 * drip(x, .39, .043) + 1.0 * drip(x, .53, .027) +
+              .76 * drip(x, .70, .038) + .95 * drip(x, .86, .025) +
+              .48 * drip(x, .96, .027);
+            float dripWeight = min(1., fingers);
+            float fall = pow(t, 1.65) * (.46 + .96 * dripWeight * dripWeight);
+            float stretch = 1. + t * t * (1.1 + 3.1 * dripWeight * dripWeight);
+            float sourceY = (uv.y - fall) / stretch;
+            float sway = (sin(uv.y * 10. + t * 3.) * .007 +
+                          sin(uv.y * 23. - t * 2.) * .002) * t * t;
+            float sourceX = uv.x - sway;
+            vec4 color = vec4(.0314, .0235, .0431, 1.);
+            if (sourceY >= 0. && sourceY <= 1. && sourceX >= 0. && sourceX <= 1.) {
+              vec4 sharp = texture2D(scene, vec2(sourceX, sourceY));
+              vec4 trail = texture2D(scene, vec2(sourceX, max(0., sourceY - .004 * t)));
+              color = mix(sharp, trail, .22 * t * dripWeight);
+            }
+            float fade = 1. - smoothstep(.78, 1., t);
+            gl_FragColor = mix(vec4(.0314, .0235, .0431, 1.), color, fade);
+          }`);
+        if (!vertex || !fragment) return null;
+        const program = gl.createProgram();
+        gl.attachShader(program, vertex); gl.attachShader(program, fragment);
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+        gl.useProgram(program);
+        const buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+        const position = gl.getAttribLocation(program, 'position');
+        gl.enableVertexAttribArray(position);
+        gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+        const texture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, snapshot);
+        if (gl.getError() !== gl.NO_ERROR) return null;
+        const time = gl.getUniformLocation(program, 'time');
+        gl.viewport(0, 0, gpu.width, gpu.height);
+        return {
+          canvas:gpu,
+          render(t) { gl.uniform1f(time, t); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); },
+          dispose() {
+            gl.deleteTexture(texture); gl.deleteBuffer(buffer); gl.deleteProgram(program);
+            gl.deleteShader(vertex); gl.deleteShader(fragment);
+            const lose = gl.getExtension('WEBGL_lose_context');
+            if (lose) lose.loseContext();
+          }
+        };
+      }
+
+      function playMeltTransition(onComplete) {
+        const surface = document.getElementById('melt-canvas');
+        const w = window.innerWidth, h = window.innerHeight;
+        const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+        const snapshot = document.createElement('canvas');
+        snapshot.width = Math.round(w * ratio);
+        snapshot.height = Math.round(h * ratio);
+        const ink = snapshot.getContext('2d');
+        ink.scale(ratio, ratio);
+        // Capture the scene and the actual, wrapped message before it starts flowing.
+        ink.drawImage(canvas, 0, 0, w, h);
+        ink.save();
+        ink.translate(w * .5, h * .52);
+        ink.scale(w * .72, h * .72);
+        const shade = ink.createRadialGradient(0, 0, 0, 0, 0, 1);
+        shade.addColorStop(0, 'rgba(28,8,27,.34)');
+        shade.addColorStop(.7, 'rgba(0,0,0,.85)');
+        shade.addColorStop(1, 'rgba(0,0,0,.85)');
+        ink.fillStyle = shade;
+        ink.fillRect(-2, -2, 4, 4);
+        ink.restore();
+
+        const style = getComputedStyle(finalMessage);
+        const text = finalMessage.firstChild;
+        if (text && text.nodeType === Node.TEXT_NODE) {
+          const range = document.createRange();
+          ink.font = style.fontStyle + ' ' + style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+          ink.textAlign = 'left';
+          ink.textBaseline = 'alphabetic';
+          ink.fillStyle = style.color;
+          const metrics = ink.measureText('Mg');
+          const ascent = metrics.fontBoundingBoxAscent || parseFloat(style.fontSize) * .9;
+          const descent = metrics.fontBoundingBoxDescent || parseFloat(style.fontSize) * .25;
+          ink.shadowColor = 'rgba(255,112,171,.75)';
+          ink.shadowBlur = 22;
+          for (let i = 0; i < text.length; i++) {
+            range.setStart(text, i);
+            range.setEnd(text, i + 1);
+            const rect = range.getBoundingClientRect();
+            if (!rect.width || !rect.height) continue;
+            const baseline = rect.top + (rect.height - ascent - descent) / 2 + ascent;
+            ink.fillText(text.data[i], rect.left, baseline);
+          }
+          range.detach();
+        }
+
+        surface.width = snapshot.width;
+        surface.height = snapshot.height;
+        const flow = surface.getContext('2d');
+        flow.scale(ratio, ratio);
+        meltLayer.classList.add('is-running');
+        finalScreen.classList.add('is-dissolving');
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const liquid = reduced ? null : createLiquidRenderer(snapshot);
+        const duration = reduced ? 550 : 2850;
+        const started = performance.now();
+        const strip = Math.max(2, Math.round(w / 420));
+        const frame = (now) => {
+          const t = Math.min(1, (now - started) / duration);
+          flow.globalAlpha = 1;
+          flow.fillStyle = '#08060b';
+          flow.fillRect(0, 0, w, h);
+          if (reduced) {
+            flow.globalAlpha = 1 - t;
+            flow.drawImage(snapshot, 0, 0, w, h);
+          } else if (liquid) {
+            liquid.render(t);
+            flow.drawImage(liquid.canvas, 0, 0, w, h);
+          } else {
+            const gravity = Math.pow(t, 1.7);
+            const stretch = 1 + 1.65 * t * t;
+            flow.globalAlpha = 1 - Math.max(0, (t - .78) / .22);
+            for (let x = 0; x < w; x += strip) {
+              const sw = Math.min(strip, w - x);
+              // Neighbouring columns share a smooth flow field, creating rounded rivulets.
+              const broad = .5 + .5 * Math.sin(x * .022 + .8);
+              const fine = .5 + .5 * Math.sin(x * .071 + 2.1);
+              const rivulet = .66 * broad * broad + .34 * fine * fine;
+              const fall = h * (gravity * (.72 + .66 * rivulet) + t * t * .12 * fine);
+              const sway = Math.sin(x * .036 + t * 4.2) * t * t * 7;
+              flow.drawImage(snapshot, x * ratio, 0, sw * ratio, snapshot.height,
+                x + sway, fall, sw + 1.2, h * stretch);
+            }
+          }
+          flow.globalAlpha = 1;
+          if (t < 1) requestAnimationFrame(frame);
+          else { if (liquid) liquid.dispose(); onComplete(); }
+        };
+        flow.drawImage(snapshot, 0, 0, w, h);
+        requestAnimationFrame(frame);
+      }
+
+      function showMemoryBook() {
+        if (!media.photos.length) return;
+        const pages = [...media.photos].reverse();
+        const byName = {"1000022281.jpg":"hasta con esas pinturitas te ves preciosa mi ni\u00f1a, ti amo muchito","1000023411.jpg":"amo esa carita tuya haciendo la paz mi amor, me dan ganas de abrazarte","1000050924.jpg":"con ese arbolito detr\u00e1s y t\u00fa al ladito, qu\u00e9 linda fotito mi amorcito","1000054542.jpg":"aunque est\u00e9 oscurita la foto igual me encanta verte mi vida","1000054543.jpg":"amo guardar hasta estos ratitos de noche contigo mi ni\u00f1a","1000054826.jpg":"me pusiste tu pinchecito rosado y ahora me encanta verlo ah\u00ed mi amor","1000054827.jpg":"amo salir contigo as\u00ed de cerquita mi ni\u00f1a, hasta con el pinche prestado","1000054828.jpg":"te ves tan linda con ese pinche rosadito mi amor, ti amo","1000054829.jpg":"esa fotito juntitos con el pinche es demasiado cute mi vida","1000054830.jpg":"amo verte mir\u00e1ndome as\u00ed mi amorcito, qu\u00e9 linda te ves","1000054831.jpg":"hasta cuando te tapas la carita me dan ganas de decirte k te amo mi ni\u00f1a","1000056008.jpg":"mira lo elegantes que salimos mi amor, me encanta tenerte a mi lado","1000056009.jpg":"con esa corbatita roja y t\u00fa al ladito salimos bien lindos mi vida","1000056022.jpg":"amo esa fotito de los dos arregladitos, ti amo mi ni\u00f1a","1000056023.jpg":"y ese besito de los dos arregladitos me encanta mi amor","1000056428.webp":"amo tus besitos mi ni\u00f1a, esta fotito me deja todo feliz","1000056758.jpg":"qu\u00e9 linda te ves con tu polerita roja mi amorcito","1000056759.jpg":"me encanta cuando apoyamos la cabecita as\u00ed, ti amo mi vida","1000056760.jpg":"amo tenerte cerquita as\u00ed mi ni\u00f1a, me quedar\u00eda un ratito m\u00e1s","1000057318.jpg":"ese ratito afuera contigo tambi\u00e9n merec\u00eda quedar guardado mi amor","1000058522.jpg":"me encanta esa fotito con el cartelito, salimos bien lindos mi ni\u00f1a","1000058523.jpg":"amo ese besito y todos los recuerdos que guardamos mi amor","1000058524.jpg":"esta fotito del besito me saca una sonrisa siempre mi vida","1000059380.jpg":"con esos trajes y ese cielo salimos de lo m\u00e1s lindo mi amor","1000059381.jpg":"amo verte con ese vestido mi ni\u00f1a, te ve\u00edas preciosa","1000059382.jpg":"qu\u00e9 linda nuestra fotito bailando de traje mi amorcito","1000059384.jpg":"me encanta ese recuerdo contigo bajo el cielo azul, ti amo mi vida","1000059532.jpg":"amo este besito tuyo mi ni\u00f1a, qu\u00e9 fotito m\u00e1s linda","1000059533.jpg":"esa carita cerquita de la m\u00eda me encanta mi amor","1000059534.jpg":"si pudiera repetir ese besito contigo lo har\u00eda mi vida","1000059536.jpg":"me gusta esa fotito seria de los dos, te ves preciosa mi ni\u00f1a","1000059540.jpg":"hasta con el sombrerito tap\u00e1ndonos guardamos ese besito mi amor","1000059541.jpg":"amo este recuerdo debajo del sombrero mi ni\u00f1a, qu\u00e9 lindo salimos","1000059542.jpg":"me encanta esa fotito de nuestro besito, ti amo mi amorcito","1000059543.jpg":"qu\u00e9 lindo estar as\u00ed cerquita de ti mi vida, amo verte","1000059544.jpg":"con el sombrero y tu carita linda, esta foto me encanta mi ni\u00f1a","1000059545.jpg":"amo ese collarcito en tus manos mi amor, se ve tan bonito contigo","1000059559.jpg":"salimos bien juntitos bajo ese techito mi ni\u00f1a, ti amo","1000059561.jpg":"esa sonrisita tuya en esta foto me alegra el d\u00eda mi amor","1000059562.jpg":"me encanta esta selfie contigo mi vida, hasta tu carita seria","1000059564.jpg":"amo verte sonre\u00edr al lado m\u00edo mi ni\u00f1a, qu\u00e9 lindo recuerdo","1000059566.jpg":"te ves demasiado linda sonriendo as\u00ed mi amorcito","1000059567.jpg":"esa sonrisa tuya y nuestras selfies, amo guardarlas mi vida","1000059568.jpg":"amo tus ojitos mi ni\u00f1a, hasta tan cerquita de la c\u00e1mara","1000059945.jpg":"esta selfie chistosa de nosotros me encanta mi amor jajaja","1000060943.jpg":"qu\u00e9 lindo ese ratito en el pastito contigo mi vida","1000060944.jpg":"amo darte besitos mi ni\u00f1a, esta foto es demasiado cute","1000060945.jpg":"me encanta estar abrazaditos en el pasto mi amorcito","1000060946.jpg":"as\u00ed cerquita bajo ese cielo salimos lindos mi ni\u00f1a","1000060947.jpg":"amo esta foto contigo aunque se vea el dedo jajaja ti amo mi vida","1000060948.jpg":"esa carita tuya entre el cielo y el pastito me encanta mi amor","1000060950.jpg":"me quedar\u00eda abraz\u00e1ndote as\u00ed otro ratito mi ni\u00f1a","1000060951.jpg":"qu\u00e9 linda te ves apoyadita en m\u00ed, ti amo mi amorcito","1000060954.jpg":"amo nuestros ratitos afuera mi vida, siempre guardo estos recuerdos","1000061390.jpg":"con esos adornitos verdes y ese besito salimos lind\u00edsimos mi amor","1000061448.jpg":"amo tu flor rosada mi ni\u00f1a, te ve\u00edas preciosa con ella","1000061449.jpg":"esa flor en tu pelo te queda tan linda mi amorcito","1000061450.jpg":"tu carita juguetona con la flor me saca una sonrisa mi vida","1000061451.jpg":"amo verte con esas florecitas mi ni\u00f1a, qu\u00e9 lindo recuerdo","1000063720.jpg":"esa carita que haces me encanta jajaja ti amo mi amor","1000063719.jpg":"hasta en el reflejo encontraste una fotito para nosotros mi vida","1000063777.jpg":"amo nuestras selfies al sol mi ni\u00f1a, te ves preciosa","1000063776.jpg":"qu\u00e9 linda te ves conmigo afuera mi amorcito","1000063775.jpg":"amo darte besitos en la mejilla mi ni\u00f1a, ti amo","1000063774.jpg":"ese besito con el solcito me encanta mi vida","1000064212.jpg":"me gusta tanto esta foto juntitos mi amor, amo tenerte al lado","1000064868.jpg":"qu\u00e9 lindo ese viaje contigo mi ni\u00f1a, salimos bien cerquita","1000064867.jpg":"hasta desde ese \u00e1ngulo salimos cute jajaja ti amo mi amor","1000064866.jpg":"amo tus ojitos mi vida, qu\u00e9 linda te ves tan cerquita","1000064865.jpg":"esta fotito de nuestras caritas me encanta mi amorcito","1000064864.jpg":"me gusta guardar hasta nuestras selfies del viaje mi ni\u00f1a","1000064863.jpg":"amo tus besitos en el camino mi amor, qu\u00e9 lindo recuerdo","1000064862.jpg":"esa miradita tuya despu\u00e9s del beso me encanta mi vida","1000064861.jpg":"me encanta salir contigo as\u00ed de cerquita mi ni\u00f1a","1000064860.jpg":"amo este ratito del viaje contigo, ti amo mi amorcito","1000064859.jpg":"esa carita pegadita a la m\u00eda me alegra el coraz\u00f3n mi vida","1000065079.jpg":"qu\u00e9 lindo besito bajo los \u00e1rboles mi ni\u00f1a, amo esta foto","1000065090.jpg":"con esas camisas blancas salimos bien elegantes mi amor","1000065089.jpg":"amo esta selfie juntitos mi ni\u00f1a, te ves preciosa","1000065087.jpg":"hasta con esa carita chistosa sales linda mi amor jajaja","1000065081.jpg":"me encanta guardar nuestros ratitos bajo el cielo mi vida","1000065080.jpg":"amo ese besito con tu pelito al viento mi ni\u00f1a","1000066001.jpg":"qu\u00e9 linda fotito al lado del auto mi amorcito","1000066000.jpg":"y ese besito al lado del auto, ti amo mi vida","1000065999.jpg":"hasta en ese espejito de la calle guardamos un recuerdo mi amor","1000065998.jpg":"amo encontrar fotitos nuestras en cualquier parte mi ni\u00f1a","1000065996.jpg":"qu\u00e9 lindo descansar as\u00ed cerquita de ti mi amor","1000065995.jpg":"me encanta cuando me dejas apoyar la cabecita as\u00ed mi vida","1000065994.jpg":"amo estar abrazadito contigo, ti amo mi amorcito","1000065993.jpg":"ese ratito en el parque contigo se ve tan bonito mi ni\u00f1a","1000065992.jpg":"amo darte un besito en la mejilla mi amor","1000065991.jpg":"hasta movida sali\u00f3 linda esta fotito contigo mi vida","1000066315.jpg":"qu\u00e9 preciosa te ves al ladito m\u00edo mi ni\u00f1a, amo esta selfie","1000066314.jpg":"amo ese besito en el parque mi amorcito","1000066313.jpg":"esta fotito entre arbolitos me encanta mi ni\u00f1a, ti amo","1000066312.jpg":"me encanta guardar nuestros besitos as\u00ed mi vida","1000066311.jpg":"amo estar cerquita de ti bajo ese solcito mi amor","1000066325.jpg":"qu\u00e9 lindo salimos d\u00e1ndonos ese besito mi ni\u00f1a","1000066324.jpg":"otro besito contigo siempre me alegra mi amorcito","1000066323.jpg":"amo este recuerdo de los dos en el parque, ti amo mi vida","1000066320.jpg":"tu carita chistosa en el viaje me encanta jajaja mi amor","1000066319.jpg":"amo c\u00f3mo nos lleg\u00f3 el sol en esta fotito mi ni\u00f1a","1000066318.jpg":"qu\u00e9 linda te ves sonriendo en el auto mi amorcito","1000066317.jpg":"amo darte besitos en la mejilla, ti amo mi vida","1000066316.jpg":"me encanta verte as\u00ed de cerquita con el cielo atr\u00e1s mi ni\u00f1a","1000066970.jpg":"qu\u00e9 elegantes salimos con la corbata mi amor, te ve\u00edas preciosa","1000066969.jpg":"amo nuestra fotito de los dos arregladitos mi ni\u00f1a","1000066968.jpg":"ese besito con los trajes me encanta mi amorcito","1000066967.jpg":"qu\u00e9 lindo recuerdo de nosotros as\u00ed vestidos mi vida","1000066971.jpg":"amo darte besitos hasta cuando estamos todos arreglados mi amor","1000067257.jpg":"me encanta esa selfie contigo y tu carita linda mi ni\u00f1a","1000067256.jpg":"amo ese besito tuyo, aunque me tapes toda la cara jajaja mi vida","1000067262.jpg":"con esa gorrita de uniforme salimos bien lindos mi amor","1000067261.jpg":"qu\u00e9 preciosa te ves a mi lado en esta foto mi ni\u00f1a","1000067260.jpg":"amo verte con la gorrita mi amorcito, qu\u00e9 lindo recuerdo","1000067271.jpg":"me encanta hasta esta selfie tan cerquita mi vida","1000067270.jpg":"esa miradita tuya me saca una sonrisa mi ni\u00f1a, ti amo","1000068187.jpg":"amo salir contigo con los poleritos azules mi amor","1000068186.jpg":"con las capuchitas puestas salimos demasiado cute mi ni\u00f1a","1000068185.jpg":"ese besito escondidito en las capuchas me encanta mi vida","1000068184.jpg":"amo nuestras selfies con el polerito azul mi amorcito","1000068183.jpg":"qu\u00e9 lindo ese besito tapadito mi ni\u00f1a, ti amo","1000068182.jpg":"me encanta tu carita al ladito m\u00edo con el polerito mi amor","1000068181.jpg":"amo tenerte as\u00ed cerquita mi vida, salimos lindos","1000068180.jpg":"qu\u00e9 cute ese besito con la capuchita mi ni\u00f1a","1000068176.jpg":"con esos lentes te ves preciosa mi amorcito, amo esta foto","1000068237.jpg":"hasta comiendo juntos guardamos fotitos lindas mi vida","1000068269.jpg":"qu\u00e9 linda esa decoraci\u00f3n de globitos con nosotros mi amor","1000068271.jpg":"amo este recuerdo bajo los globitos mi ni\u00f1a, salimos lindos","1000068270.jpg":"ese abrazito delante de los globos me encanta mi amorcito","1000068927.jpg":"entre tantos autos igual mi foto favorita es contigo mi vida","1000068948.jpg":"amo esa selfie contigo al lado del auto mi ni\u00f1a","1000068947.jpg":"qu\u00e9 lindo ese besito entre los autos mi amor","1000068969.jpg":"amo tus ojitos en esta foto mi amorcito, te ves preciosa","1000068968.jpg":"ese besito al aire libre me encanta mi vida","1000068967.jpg":"qu\u00e9 linda te ves al ladito m\u00edo con ese cielo mi ni\u00f1a","1000068966.jpg":"amo cuando te doy besitos as\u00ed mi amor, ti amo","1000068965.jpg":"esa carita tuya y mi besito, qu\u00e9 fotito m\u00e1s cute mi vida","1000068964.jpg":"me encanta verte tan cerquita en esta selfie mi ni\u00f1a","1000068984.jpg":"amo nuestras selfies improvisadas en clase mi amorcito","1000069100.jpg":"con los poleritos del cole salimos bien lindos mi vida","1000069533.jpg":"hasta con el peluchito guardamos un recuerdo mi ni\u00f1a, ti amo","1000069534.jpg":"amo ese besito y el peluchito al ladito mi amor","1000069535.jpg":"esta selfie chistosa me encanta jajaja ti amo mi vida","1000066321.jpg":"qu\u00e9 linda fotito junto al arbolito mi ni\u00f1a, te amo mucho","1000071094.jpg":"amo cuando te acercas as\u00ed mi amorcito, qu\u00e9 lindo besito","1000071095.jpg":"me encanta tenerte cerquita de mi hombro mi vida","1000071286.jpg":"con el polerito azul salimos lindos mi ni\u00f1a, ti amo","1000071285.jpg":"amo darte besitos en clase mi amor, esta foto me encanta","1000071284.jpg":"qu\u00e9 lindo ese besito mi vida, me dan ganas de otro contigo","1000071352.jpg":"me encanta tenerte apoyadita as\u00ed mi ni\u00f1a, ti amo muchito"};
+        const fallback = [
+          "ti amo mi niña, amo guardar estos ratitos contigo",
+          "qué linda fotito mi amor, me encanta tenerte cerquita",
+          "amo verte mi vida, gracias por cada momento juntitos",
+          "esta fotito me saca una sonrisa mi amorcito, ti amo"
+        ];
+        const defaultNoteFor = (i) => {
+          const name = pages[i]?.name || '';
+          if (Object.prototype.hasOwnProperty.call(byName, name)) return byName[name];
+          let hash = 0;
+          for (let n = 0; n < name.length; n++) hash = (hash * 31 + name.charCodeAt(n)) >>> 0;
+          return fallback[hash % fallback.length];
+        };
+        const noteFor = (i) => pages[i]?.message != null ? pages[i].message : defaultNoteFor(i);
+        const book = document.getElementById('memory-book');
+        const dedication = document.getElementById('book-dedication');
+        const leftMount = document.getElementById('book-left-mount');
+        const leftImage = document.getElementById('book-left-image');
+        const rightImage = document.getElementById('book-right-image');
+        const rightCaption = document.getElementById('book-right-caption');
+        const flip = document.getElementById('book-page-flip');
+        const flipImage = document.getElementById('book-flip-image');
+        const flipCaption = document.getElementById('book-flip-caption');
+        const frontMount = flip.querySelector('.book-leaf-mount');
+        const frontNote = flip.querySelector('.book-front-note');
+        const backNote = flip.querySelector('.book-back-note');
+        const backMount = flip.querySelector('.book-back-mount');
+        const backImage = document.getElementById('book-flip-back-image');
+        const backCaption = document.getElementById('book-flip-back-caption');
+        const previousButton = document.getElementById('book-prev');
+        const nextButton = document.getElementById('book-next');
+        const live = document.getElementById('book-live');
+        const coverNote = document.getElementById('book-cover-note');
+        let index = 0, turning = false, timer = 0, gesture = null;
+        const make = (tag, cls, text) => {
+          const el = document.createElement(tag);
+          if (cls) el.className = cls;
+          if (text) el.textContent = text;
+          return el;
+        };
+        const setNote = (el, i) => {
+          const divider = make('div', 'book-divider');
+          divider.setAttribute('aria-hidden', 'true');
+          divider.append(make('span', '', '✧'));
+          const heart = make('span', 'book-page-heart', '♡');
+          heart.setAttribute('aria-hidden', 'true');
+          el.replaceChildren(make('p', 'book-eyebrow', 'Para mi niña'), divider,
+            make('p', 'book-photo-note', noteFor(i)), heart);
+        };
+        const setImage = (el, i) => {
+          el.src = pages[i].url;
+          el.alt = pages[i].name || 'Recuerdo ' + (i + 1);
+        };
+        const setCaption = (el, i) => {
+          if (el && pages[i]) el.textContent = pages[i].caption ?? 'Un instante para guardar';
+        };
+        const clearImage = (image) => {
+          image.removeAttribute('src');
+          image.alt = '';
+        };
+        const resetLeaf = () => {
+          // Drop the old page contents so no hidden face can peek through on the next turn.
+          flip.hidden = true;
+          flip.style.transform = '';
+          flip.classList.remove('is-turning', 'is-forward', 'is-backward');
+          frontMount.hidden = true;
+          frontNote.hidden = true;
+          backNote.hidden = true;
+          backMount.hidden = true;
+          clearImage(flipImage);
+          clearImage(backImage);
+          frontNote.replaceChildren();
+          backNote.replaceChildren();
+        };
+        const paint = () => {
+          setNote(dedication, index);
+          dedication.hidden = false;
+          leftMount.hidden = true;
+          clearImage(leftImage);
+          setImage(rightImage, index);
+          setCaption(rightCaption, index);
+          previousButton.hidden = index === 0;
+          nextButton.hidden = index >= pages.length - 1;
+          live.textContent = 'Página ' + (index + 1) + ' de ' + pages.length;
+          if (pages[index + 1]) { const img = new Image(); img.src = pages[index + 1].url; }
+        };
+        const schedule = () => {
+          clearTimeout(timer);
+          if (!turning && !gesture && index < pages.length - 1) timer = setTimeout(() => turn(1), 4300);
+        };
+        const prepare = (dir) => {
+          resetLeaf();
+          flip.classList.remove('is-turning', 'is-forward', 'is-backward');
+          flip.classList.add(dir > 0 ? 'is-forward' : 'is-backward');
+          frontMount.hidden = dir < 0;
+          frontNote.hidden = dir > 0;
+          backNote.hidden = dir < 0;
+          backMount.hidden = dir > 0;
+          if (dir > 0) {
+            setImage(flipImage, index);
+            setCaption(flipCaption, index);
+            setNote(backNote, index + 1);
+            setImage(rightImage, index + 1);
+            setCaption(rightCaption, index + 1);
+          } else {
+            setNote(frontNote, index);
+            setImage(backImage, index - 1);
+            setCaption(backCaption, index - 1);
+            setCaption(rightCaption, index - 1);
+            setNote(dedication, index - 1);
+          }
+          flip.hidden = false;
+        };
+        const settle = (dir, progress, commit) => {
+          turning = true;
+          clearTimeout(timer);
+          let animation = null, guard = 0, done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(guard);
+            if (animation) animation.cancel();
+            if (commit) index += dir;
+            resetLeaf(); paint(); turning = false; schedule();
+          };
+          const sign = dir > 0 ? -1 : 1;
+          if (typeof flip.animate === 'function') {
+            animation = flip.animate([
+              { transform:'rotateY(' + sign * 180 * progress + 'deg)' },
+              { transform:'rotateY(' + sign * 180 * (commit ? 1 : 0) + 'deg)' }
+            ], { duration:Math.max(260, 1450 * (commit ? 1 - progress : progress)),
+              easing:'cubic-bezier(.3,.1,.25,1)', fill:'forwards' });
+            animation.finished.then(finish, finish);
+          } else if (commit) {
+            void flip.offsetWidth;
+            flip.classList.add('is-turning');
+          }
+          guard = setTimeout(finish, 1700);
+        };
+        const turn = (dir) => {
+          if (turning || gesture || !book.classList.contains('is-open') ||
+              book.classList.contains('is-opening') || index + dir < 0 || index + dir >= pages.length) return;
+          prepare(dir);
+          flip.style.transform = '';
+          settle(dir, 0, true);
+        };
+        coverNote.textContent = defaultNoteFor(0);
+        resetLeaf(); paint();
+        memorySequence.classList.add('is-visible');
+        memorySequence.setAttribute('aria-hidden', 'false');
+        book.classList.remove('is-open', 'is-opening');
+        book.focus({ preventScroll:true });
+        setTimeout(() => {
+          book.classList.add('is-open', 'is-opening');
+          setTimeout(() => book.classList.remove('is-opening'), 1800);
+        }, 940);
+        narratePhotoStory(() => startBackgroundAudio());
+        timer = setTimeout(() => turn(1), 6600);
+        previousButton.addEventListener('click', () => turn(-1));
+        nextButton.addEventListener('click', () => turn(1));
+        book.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight') { e.preventDefault(); turn(1); }
+          if (e.key === 'ArrowLeft') { e.preventDefault(); turn(-1); }
+        });
+        book.addEventListener('dragstart', e => e.preventDefault());
+        book.addEventListener('pointerdown', e => {
+          if (!e.isPrimary || e.button !== 0 || e.target.closest('button') || turning ||
+              !book.classList.contains('is-open') || book.classList.contains('is-opening')) return;
+          clearTimeout(timer);
+          gesture = { id:e.pointerId, x:e.clientX, y:e.clientY, dir:0, progress:0 };
+          try { book.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+        book.addEventListener('pointermove', e => {
+          if (!gesture || e.pointerId !== gesture.id) return;
+          const dx = e.clientX - gesture.x, dy = e.clientY - gesture.y;
+          if (!gesture.dir) {
+            if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
+            const dir = dx < 0 ? 1 : -1;
+            if (index + dir < 0 || index + dir >= pages.length) return;
+            gesture.dir = dir; prepare(dir);
+          }
+          gesture.progress = Math.max(0, Math.min(1, -dx * gesture.dir / (book.clientWidth * .52)));
+          flip.style.transform = 'rotateY(' + (gesture.dir > 0 ? -180 : 180) * gesture.progress + 'deg)';
+        });
+        const release = (e, cancel) => {
+          if (!gesture || e.pointerId !== gesture.id) return;
+          const g = gesture; gesture = null;
+          try { if (book.hasPointerCapture(e.pointerId)) book.releasePointerCapture(e.pointerId); } catch (_) {}
+          if (!g.dir) { schedule(); return; }
+          flip.style.transform = '';
+          settle(g.dir, g.progress, !cancel && g.progress > .22);
+        };
+        book.addEventListener('pointerup', e => release(e, false));
+        book.addEventListener('pointercancel', e => release(e, true));
+        book.addEventListener('lostpointercapture', e => release(e, true));
+      }
+
+      function meltIntoMemories() {
+        if (voiceFinished) return;
+        voiceFinished = true;
+        window.clearTimeout(typingTimer);
+        finalMessage.textContent = message;
+        finalLive.textContent = message;
+        if (!media.photos.length) return;
+        playMeltTransition(() => {
+          finalScreen.classList.remove('is-visible', 'is-dissolving', 'is-melting');
+          finalScreen.setAttribute('aria-hidden', 'true');
+          showMemoryBook();
+          meltLayer.classList.remove('is-running');
+        });
+      }
+
+      function playVoiceAudio() {
+        stopBackgroundAudio();
+        voiceFinished = false;
+        const playUploadedVoice = () => {
+          if (!media.voice) { meltIntoMemories(); return; }
+          try {
+            voiceAudio = new Audio(media.voice);
+            voiceAudio.volume = 1;
+            voiceAudio.addEventListener('ended', meltIntoMemories, { once:true });
+            voiceAudio.addEventListener('error', meltIntoMemories, { once:true });
+            const playing = voiceAudio.play();
+            if (playing?.catch) playing.catch(meltIntoMemories);
+          } catch (_) { meltIntoMemories(); }
+        };
+        let fallbackStarted = false;
+        let localFallbackAttempted = false;
+        const fallbackToSpeech = () => {
+          if (fallbackStarted) return;
+          fallbackStarted = true;
+          if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; }
+          if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) { playUploadedVoice(); return; }
+          let continued = false;
+          let watchdog = null;
+          const continueAfterSpeech = () => {
+            if (continued) return;
+            continued = true;
+            window.clearTimeout(watchdog);
+            playUploadedVoice();
+          };
+          const utterance = makeSpanishUtterance(message, .96, 1.04);
+          utterance.onend = continueAfterSpeech;
+          utterance.onerror = continueAfterSpeech;
+          window.speechSynthesis.cancel();
+          watchdog = window.setTimeout(() => { window.speechSynthesis.cancel(); continueAfterSpeech(); }, 10000);
+          try { window.speechSynthesis.speak(utterance); } catch (_) { continueAfterSpeech(); }
+        };
+        const tryLocalAudio = () => {
+          if (localFallbackAttempted) return;
+          localFallbackAttempted = true;
+          if (voiceAudio) voiceAudio.pause();
+          try {
+            voiceAudio = new Audio(LOCAL_LOVE_VOICE_URL);
+            voiceAudio.volume = 1;
+            voiceAudio.addEventListener('ended', playUploadedVoice, { once:true });
+            voiceAudio.addEventListener('error', fallbackToSpeech, { once:true });
+            const playing = voiceAudio.play();
+            if (playing?.catch) playing.catch(fallbackToSpeech);
+          } catch (_) { fallbackToSpeech(); }
+        };
+        try {
+          voiceAudio = new Audio(GENERATED_LOVE_VOICE_URL);
+          voiceAudio.volume = 1;
+          voiceAudio.addEventListener('ended', playUploadedVoice, { once:true });
+          voiceAudio.addEventListener('error', tryLocalAudio, { once:true });
+          const playing = voiceAudio.play();
+          if (playing?.catch) playing.catch(tryLocalAudio);
+        } catch (_) { tryLocalAudio(); }
+      }
+
+      function heartPath(x, y, size) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + size * .34);
+        ctx.bezierCurveTo(x - size * 1.08, y - size * .37, x - size * .62, y - size * 1.2, x, y - size * .61);
+        ctx.bezierCurveTo(x + size * .62, y - size * 1.2, x + size * 1.08, y - size * .37, x, y + size * .34);
+        ctx.closePath();
+      }
+
+      function drawHeart(x, y, size, alpha, time, glow = true) {
+        ctx.save();
+        const beat = 1 + Math.sin(time * 2.6) * .025 + Math.max(0, Math.sin(time * 2.6 + .5)) * .018;
+        ctx.translate(x, y); ctx.scale(beat, beat); ctx.translate(-x, -y);
+        heartPath(x, y, size);
+        const fill = ctx.createLinearGradient(x - size, y - size, x + size, y + size);
+        fill.addColorStop(0, '#fff2f8'); fill.addColorStop(.22, '#ff9dca'); fill.addColorStop(.58, '#ff4e91'); fill.addColorStop(1, '#c61d62');
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = fill;
+        if (glow) { ctx.shadowColor = '#ff4d9e'; ctx.shadowBlur = 36; }
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = alpha * .7;
+        ctx.strokeStyle = 'rgba(255,255,255,.74)'; ctx.lineWidth = 1.5; ctx.stroke();
+        // A soft glassy reflection makes the opening heart feel polished.
+        ctx.globalAlpha = alpha * .35;
+        ctx.beginPath();
+        ctx.moveTo(x - size * .67, y - size * .31);
+        ctx.bezierCurveTo(x - size * .61, y - size * .73, x - size * .24, y - size * .79, x - size * .15, y - size * .55);
+        ctx.bezierCurveTo(x - size * .34, y - size * .51, x - size * .43, y - size * .37, x - size * .43, y - size * .19);
+        ctx.bezierCurveTo(x - size * .53, y - size * .2, x - size * .62, y - size * .24, x - size * .67, y - size * .31);
+        ctx.fillStyle = '#fff7fc'; ctx.shadowColor = '#fff'; ctx.shadowBlur = 13; ctx.fill();
+        ctx.restore();
+      }
+
+      function tulipLayout(cx, cy) {
+        const unit = Math.min(width, height);
+        const root = cy + Math.min(height * .35, unit * .64);
+        const stem = Math.min(height * .34, unit * .68);
+        return { x: cx, root, stem, base: root - stem, h: Math.min(unit * .40, height * .36) };
+      }
+
+      function drawTulipLeaf(x, y, length, side, amount) {
+        if (amount <= 0) return;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(side * amount, amount);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(length * .06, -length * .42, length * .49, -length * .83, length * .58, -length);
+        ctx.bezierCurveTo(length * .65, -length * .48, length * .29, -length * .09, 0, 0);
+        ctx.closePath();
+        const leaf = ctx.createLinearGradient(0, 0, length * .6, -length);
+        leaf.addColorStop(0, '#275947'); leaf.addColorStop(.32, '#398a61');
+        leaf.addColorStop(.68, '#8dc98b'); leaf.addColorStop(1, '#c1dfa2');
+        ctx.fillStyle = leaf; ctx.fill();
+        ctx.strokeStyle = 'rgba(36,102,68,.52)'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.save(); ctx.clip();
+        for (let j = -3; j <= 3; j++) {
+          ctx.beginPath(); ctx.moveTo(0, 0);
+          ctx.bezierCurveTo(length * (.16 + j * .025), -length * .35,
+            length * (.42 + j * .027), -length * .7, length * .58, -length);
+          ctx.strokeStyle = j === 0 ? 'rgba(215,239,166,.68)' : 'rgba(194,231,155,.24)';
+          ctx.lineWidth = j === 0 ? 1.5 : .8; ctx.stroke();
+        }
+        ctx.restore(); ctx.restore();
+      }
+
+      let petalGrain = null;
+      function getPetalGrain() {
+        if (petalGrain) return petalGrain;
+        const tile = document.createElement('canvas'); tile.width = tile.height = 5;
+        const pen = tile.getContext('2d');
+        pen.fillStyle = 'rgba(255,232,222,.20)'; pen.fillRect(0, 0, 1, 1);
+        pen.fillStyle = 'rgba(102,26,65,.16)'; pen.fillRect(3, 2, 1, 1);
+        petalGrain = ctx.createPattern(tile, 'repeat');
+        return petalGrain;
+      }
+      function drawTulipPetal(h, angle, opening, layer, seed) {
+        // Project a curved surface around the flower axis. The front petals overlap the rear ones.
+        const point = (t, u) => {
+          const tip = Math.pow(Math.max(0, Math.sin(Math.PI * t * .96)), .38);
+          const theta = angle + u * (.76 * tip + .015);
+          const radius = h * (.035 + .38 * Math.sin(Math.PI * t * .90) + opening * .32 * t * t * t)
+            * (1 - .09 * u * u * tip);
+          const z = radius * Math.cos(theta);
+          return [radius * Math.sin(theta), -h * t * (1 - .23 * opening * t * t) + z * .22 + h * .065 * u * u * Math.pow(t, 5)];
+        };
+        const outline = () => {
+          const a = point(0, -1); ctx.beginPath(); ctx.moveTo(a[0], a[1]);
+          for (let k = 1; k <= 22; k++) { const p = point(k / 22, -1); ctx.lineTo(p[0], p[1]); }
+          for (let k = 1; k <= 14; k++) { const p = point(1, -1 + 2 * k / 14); ctx.lineTo(p[0], p[1]); }
+          for (let k = 21; k >= 0; k--) { const p = point(k / 22, 1); ctx.lineTo(p[0], p[1]); }
+          ctx.closePath();
+        };
+        let left = Infinity, right = -Infinity;
+        for (let i = 0; i <= 12; i++) for (const u of [-1, 1]) {
+          const p = point(i / 12, u); left = Math.min(left, p[0]); right = Math.max(right, p[0]);
+        }
+        ctx.save(); outline();
+        const body = ctx.createLinearGradient(left, -h * .48, Math.max(left + 1, right), -h * .48);
+        body.addColorStop(0, layer ? '#a32255' : '#822044');
+        body.addColorStop(.16, layer ? '#e34f80' : '#bc3569'); body.addColorStop(.38, layer ? '#ff9fba' : '#ee7597');
+        body.addColorStop(.54, layer ? '#ffd0d5' : '#fca0b6'); body.addColorStop(.76, '#e65d8b'); body.addColorStop(1, '#a32a59');
+        ctx.fillStyle = body; ctx.fill();
+        ctx.save(); ctx.clip();
+        const depth = ctx.createLinearGradient(0, -h, 0, h * .08);
+        depth.addColorStop(0, 'rgba(255,235,220,.54)'); depth.addColorStop(.28, 'rgba(255,204,213,.08)');
+        depth.addColorStop(.72, 'rgba(174,33,89,.13)'); depth.addColorStop(1, 'rgba(100,42,67,.62)');
+        ctx.fillStyle = depth; ctx.fillRect(-h, -h * 1.2, h * 2, h * 1.5);
+        ctx.fillStyle = getPetalGrain(); ctx.fillRect(left, -h * 1.2, right - left, h * 1.5);
+        for (let j = -7; j <= 7; j++) {
+          const u = j / 8;
+          ctx.beginPath();
+          for (let k = 3; k <= 20; k++) {
+            const t = k / 22;
+            const p = point(t, u * (.84 + .16 * t));
+            if (k === 3) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+          }
+          ctx.strokeStyle = j % 3 === 0 ? 'rgba(255,226,218,.16)' : 'rgba(173,43,91,.10)';
+          ctx.lineWidth = j % 3 === 0 ? .85 : .55; ctx.stroke();
+        }
+        // Stable fine stippling gives the petals a delicate, printed texture.
+        for (let k = 0; k < 125; k++) {
+          const t = .08 + .89 * ((Math.sin(k * 78.233 + seed * 13.1) * 43758.5453 % 1 + 1) % 1);
+          const u = -1 + 2 * ((Math.sin(k * 39.425 + seed * 7.7) * 24634.6345 % 1 + 1) % 1);
+          const p = point(t, u);
+          ctx.fillStyle = k % 3 ? 'rgba(255,232,221,.22)' : 'rgba(135,39,78,.18)';
+          ctx.fillRect(p[0], p[1], .85, .85);
+        }
+        ctx.restore(); outline(); ctx.strokeStyle = 'rgba(255,219,217,.59)'; ctx.lineWidth = .9; ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawTulip(cx, cy, progress, alpha = 1) {
+        const layout = tulipLayout(cx, cy);
+        const growth = ease(progress / .72);
+        const opening = ease((progress - .40) / .58);
+        const stem = layout.stem * growth;
+        const root = height * .5 + (layout.root - height * .5) * growth;
+        const base = root - stem;
+        ctx.save(); ctx.globalAlpha = alpha;
+        drawHeart(cx, root, Math.min(width, height) * (.19 - .07 * growth), alpha * (1 - ease(progress * .88)), 0, false);
+        if (stem > 2) {
+          const bend = Math.min(width, height) * .023;
+          ctx.beginPath(); ctx.moveTo(cx, root);
+          ctx.bezierCurveTo(cx - bend, root - stem * .36, cx + bend, base + stem * .28, cx, base + 4);
+          const green = ctx.createLinearGradient(cx - 8, root, cx + 8, base);
+          green.addColorStop(0, '#2e674b'); green.addColorStop(.5, '#71aa70'); green.addColorStop(1, '#a5c98b');
+          ctx.lineCap = 'round'; ctx.strokeStyle = '#426c4d'; ctx.lineWidth = Math.max(3, layout.h * .055); ctx.stroke();
+          ctx.strokeStyle = green; ctx.lineWidth = Math.max(2, layout.h * .037); ctx.stroke();
+          ctx.strokeStyle = 'rgba(218,235,169,.45)'; ctx.lineWidth = 1; ctx.stroke();
+          const leaves = ease((progress - .14) / .4);
+          const leafSize = layout.h * .78;
+          drawTulipLeaf(cx - bend * .32, root - stem * .25, leafSize, -1, leaves);
+          drawTulipLeaf(cx + bend * .15, root - stem * .48, leafSize * .77, 1, ease((progress - .23) / .4));
+        }
+        const flowerGrowth = ease((progress - .13) / .52);
+        if (flowerGrowth > 0) {
+          ctx.save(); ctx.translate(cx, base + 5); ctx.scale(flowerGrowth, flowerGrowth);
+          const petals = Array.from({ length: 6 }, (_, i) => ({ a: i * Math.PI / 3 + .18, i }));
+          petals.sort((a, b) => Math.cos(a.a) - Math.cos(b.a));
+          for (const petal of petals) drawTulipPetal(layout.h, petal.a, opening, Math.cos(petal.a) > 0, petal.i + 1);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+      function drawRing(cx, cy, progress, time) {
+        const reveal = ease(progress / .28);
+        const rise = ease((progress - .04) / .78);
+        const scale = clamp(Math.min(width, height) / 590, .72, 1.3) * (.68 + .32 * ease(progress / .52));
+        const bob = Math.sin(time * 1.5) * 3.5;
+
+        // Keep the flower in place as the ring rises from the open blossom.
+        const flower = tulipLayout(cx, cy);
+        drawTulip(cx, cy, 1, .9 * (1 - ease(progress / .7)));
+        cy = flower.base - flower.h * (.39 + .48 * rise);
+
+        ctx.save();
+        ctx.translate(cx, cy + (1 - rise) * 78 + bob);
+        ctx.scale(scale, scale);
+        ctx.rotate(-.08);
+        ctx.globalAlpha = reveal;
+
+        const gold = ctx.createLinearGradient(-42, -34, 40, 39);
+        gold.addColorStop(0, '#fff8d9'); gold.addColorStop(.18, '#bd8844');
+        gold.addColorStop(.4, '#fff0b1'); gold.addColorStop(.64, '#d49a4d');
+        gold.addColorStop(.83, '#fff5ce'); gold.addColorStop(1, '#ae7338');
+        // A tilted oval band with a bright inner edge reads clearly as a ring.
+        ctx.lineCap = 'round'; ctx.shadowColor = 'rgba(255,226,157,.9)'; ctx.shadowBlur = 20;
+        ctx.beginPath(); ctx.ellipse(0, 17, 40, 25, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = gold; ctx.lineWidth = 11; ctx.stroke();
+        ctx.shadowBlur = 5; ctx.beginPath(); ctx.ellipse(-1, 16, 33, 18, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255,255,238,.85)'; ctx.lineWidth = 1.8; ctx.stroke();
+
+        // Raised shoulders connect the band to the diamond setting.
+        ctx.shadowColor = '#ffe7a4'; ctx.shadowBlur = 8; ctx.strokeStyle = gold; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(-28, 3); ctx.quadraticCurveTo(-22, -12, -13, -25);
+        ctx.moveTo(28, 3); ctx.quadraticCurveTo(22, -12, 13, -25); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0, -27, 16, 5, 0, 0, Math.PI * 2); ctx.fillStyle = gold; ctx.fill();
+
+        // Brilliant cut stone with separate crown and pavilion facets.
+        ctx.translate(0, -29);
+        ctx.beginPath();
+        ctx.moveTo(-20, -25); ctx.lineTo(-12, -34); ctx.lineTo(12, -34); ctx.lineTo(20, -25);
+        ctx.lineTo(13, -5); ctx.lineTo(0, 12); ctx.lineTo(-13, -5); ctx.closePath();
+        const gem = ctx.createLinearGradient(-22, -34, 22, 12);
+        gem.addColorStop(0, '#ffffff'); gem.addColorStop(.28, '#e8fcff');
+        gem.addColorStop(.58, '#91dfff'); gem.addColorStop(.78, '#f8f4ff'); gem.addColorStop(1, '#b6efff');
+        ctx.fillStyle = gem; ctx.shadowColor = '#b9f6ff'; ctx.shadowBlur = 27; ctx.fill();
+        ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-12, -34); ctx.lineTo(-6, -24); ctx.lineTo(0, 12);
+        ctx.moveTo(12, -34); ctx.lineTo(6, -24); ctx.lineTo(0, 12);
+        ctx.moveTo(-20, -25); ctx.lineTo(0, -24); ctx.lineTo(20, -25);
+        ctx.moveTo(-13, -5); ctx.lineTo(0, -24); ctx.lineTo(13, -5);
+        ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.lineWidth = 1.1; ctx.stroke();
+
+        // Small gold prongs hold the stone from both sides.
+        ctx.strokeStyle = '#fff1bf'; ctx.lineWidth = 2.3; ctx.lineCap = 'round';
+        for (const side of [-1, 1]) {
+          ctx.beginPath(); ctx.moveTo(side * 16, -24); ctx.lineTo(side * 20, -29); ctx.lineTo(side * 18, -34); ctx.stroke();
+        }
+        ctx.restore();
+        drawGlint(cx - 30, cy - 96 + (1 - rise) * 78 + bob, 6 + Math.sin(time * 5) * 2, '#fff8da', reveal * .9);
+        drawGlint(cx + 38, cy - 43 + (1 - rise) * 78 + bob, 4 + Math.sin(time * 4 + 1) * 2, '#fff', reveal * .85);
+      }
+
+      function drawGlint(x, y, r, color, alpha = 1) {
+        ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.shadowColor = color; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.moveTo(x - r * 1.8, y); ctx.lineTo(x + r * 1.8, y); ctx.moveTo(x, y - r * 1.8); ctx.lineTo(x, y + r * 1.8);
+        ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.stroke(); ctx.restore();
+      }
+
+      function backgroundPink() {
+        const g = ctx.createRadialGradient(width * .5, height * .42, 10, width * .5, height * .5, Math.max(width, height) * .78);
+        g.addColorStop(0, '#ffbfd0'); g.addColorStop(.48, '#ff91b3'); g.addColorStop(1, '#ef6095');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, width, height);
+        const haze = ctx.createRadialGradient(width * .27, height * .2, 0, width * .27, height * .2, Math.min(width, height) * .45);
+        haze.addColorStop(0, 'rgba(255,255,255,.25)'); haze.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = haze; ctx.fillRect(0, 0, width, height);
+      }
+
+      function backgroundBloom(amount) {
+        ctx.save(); ctx.globalAlpha = amount;
+        const g = ctx.createRadialGradient(width * .5, height * .38, 0, width * .5, height * .48, Math.max(width, height) * .67);
+        g.addColorStop(0, '#793653'); g.addColorStop(.34, '#4c203e'); g.addColorStop(.72, '#28152c'); g.addColorStop(1, '#140d1d');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, width, height);
+        for (const star of stars) {
+          const shimmer = .1 + .12 * (.5 + .5 * Math.sin(performance.now() * .001 * star.speed + star.phase));
+          ctx.fillStyle = 'rgba(255,208,189,' + shimmer + ')';
+          ctx.beginPath(); ctx.arc(star.x, star.y, star.r * .65, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+      function backgroundNight(now, fade = 1) {
+        const g = ctx.createLinearGradient(0, 0, 0, height);
+        g.addColorStop(0, '#05030f'); g.addColorStop(.55, '#0a0718'); g.addColorStop(1, '#160819');
+        ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height);
+        ctx.globalAlpha = fade; ctx.fillStyle = g; ctx.fillRect(0, 0, width, height); ctx.globalAlpha = 1;
+        const glow = ctx.createRadialGradient(width * .5, height * .36, 0, width * .5, height * .36, Math.max(width, height) * .68);
+        glow.addColorStop(0, `rgba(92,29,79,${.13 * fade})`); glow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = glow; ctx.fillRect(0, 0, width, height);
+        for (const star of stars) {
+          const twinkle = .28 + .72 * (.5 + .5 * Math.sin(now * .001 * star.speed + star.phase));
+          ctx.beginPath(); ctx.arc(star.x, star.y, star.r * (star.r > 1.25 ? 1.15 : 1), 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${star.tint},${twinkle * fade})`; ctx.shadowColor = `rgba(${star.tint},${twinkle * .85})`; ctx.shadowBlur = star.r * 7; ctx.fill();
+        }
+        ctx.shadowBlur = 0;
+      }
+
+      function burst(x, y, count = 85, palette = ['#fff3be', '#ffd16e', '#ff83b4', '#ffffff']) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const velocity = rand(70, 360);
+          sparks.push({ x, y, vx: Math.cos(angle) * velocity, vy: Math.sin(angle) * velocity,
+            age: 0, life: rand(.65, 1.5), size: rand(1.1, 3.1), color: palette[(Math.random() * palette.length) | 0], drag: rand(.86, .96) });
+        }
+        if (sparks.length > 1700) sparks.splice(0, sparks.length - 1700);
+      }
+
+      function vibrateExplosion() {
+        // The standard web API uses the device's default vibration strength.
+        // A long, punchy pattern gives the strongest effect browsers expose.
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          try { navigator.vibrate([600, 90, 600, 90, 800]); } catch (_) { /* Unsupported device/browser. */ }
+        }
+      }
+
+      const sparkSprites = new Map();
+      const questionTitle = document.querySelector('.question-title');
+
+      function sparkSprite(color) {
+        if (sparkSprites.has(color)) return sparkSprites.get(color);
+        const sprite = document.createElement('canvas');
+        sprite.width = sprite.height = 32;
+        const pen = sprite.getContext('2d');
+        const light = pen.createRadialGradient(16, 16, 0, 16, 16, 16);
+        light.addColorStop(0, '#ffffff'); light.addColorStop(.12, color);
+        light.addColorStop(.35, color + 'a0'); light.addColorStop(1, color + '00');
+        pen.fillStyle = light; pen.fillRect(0, 0, 32, 32);
+        sparkSprites.set(color, sprite);
+        return sprite;
+      }
+
+      function paintSpark(x, y, size, color, alpha) {
+        if (alpha <= .005) return;
+        const radius = size * 3.5;
+        ctx.globalAlpha = clamp(alpha);
+        ctx.drawImage(sparkSprite(color), x - radius, y - radius, radius * 2, radius * 2);
+      }
+
+      function questionSparkTargets() {
+        // Rasterize the same typeface and line wrapping used by the visible heading.
+        const box = questionTitle.getBoundingClientRect();
+        const style = getComputedStyle(questionTitle);
+        const w = Math.max(1, Math.ceil(box.width)), h = Math.max(1, Math.ceil(box.height));
+        const mask = document.createElement('canvas'); mask.width = w; mask.height = h;
+        const pen = mask.getContext('2d', { willReadFrequently: true });
+        const fontSize = parseFloat(style.fontSize);
+        const lineHeight = parseFloat(style.lineHeight) || fontSize * 1.12;
+        pen.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+        pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillStyle = '#fff';
+        const words = questionTitle.textContent.trim().split(/\s+/);
+        const lines = []; let line = '';
+        for (const word of words) {
+          const candidate = line ? line + ' ' + word : word;
+          if (line && pen.measureText(candidate).width > w - 2) { lines.push(line); line = word; }
+          else line = candidate;
+        }
+        if (line) lines.push(line);
+        const firstY = h / 2 - (lines.length - 1) * lineHeight / 2;
+        lines.forEach((text, i) => pen.fillText(text, w / 2, firstY + i * lineHeight));
+        const pixels = pen.getImageData(0, 0, w, h).data;
+        const step = Math.max(2, Math.min(4, Math.round(fontSize / 14)));
+        const targets = [];
+        for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) {
+          if (pixels[(y * w + x) * 4 + 3] > 110) targets.push({ x: box.left + x, y: box.top + y });
+        }
+        return targets.sort((a, b) => a.x - b.x || a.y - b.y);
+      }
+
+      function makeHeartFirework() {
+        const scaleX = Math.min(width * .44, height * .58);
+        const scaleY = Math.min(height * .37, width * .48);
+        const ox = width * .5, oy = height * .34;
+        const count = Math.min(2600, Math.max(1400, Math.round(width * height / 450)));
+        const particles = [];
+        for (let i = 0; i < count; i++) {
+          const t = Math.random() * Math.PI * 2;
+          const fill = i < count * .56 ? Math.sqrt(Math.random()) : .92 + Math.random() * .08;
+          const hx = 16 * Math.pow(Math.sin(t), 3) * fill;
+          const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * fill;
+          particles.push({ x: hx * scaleX / 18, y: -hy * scaleY / 18, delay: rand(0, .36),
+            size: rand(.9, 2.1), color: Math.random() < .5 ? '#ffd77e' : (Math.random() < .6 ? '#ff79b3' : '#fff0d5'),
+            phase: rand(0, Math.PI * 2), drift: rand(-12, 12), target: null });
+        }
+        const targets = questionSparkTargets();
+        // Only sparks above a letter can fall into it. Each follows its own
+        // trajectory and arrives at a slightly different time.
+        const origin = (p, age) => {
+          const form = ease((age - p.delay) / .88);
+          const fall = Math.max(0, age - p.delay - 1.15);
+          return {
+            x: ox + p.x * form + Math.sin(age * 2.6 + p.phase) * 2.1 + p.drift * Math.min(fall, 1.2),
+            y: oy + p.y * form + 48 * fall + 100 * fall * fall
+          };
+        };
+        const available = particles.map(p => {
+          const release = rand(1.18, 1.48);
+          return { p, release, start: origin(p, release) };
+        }).sort((a, b) => a.start.x - b.start.x);
+        const used = new Set();
+        for (const target of targets) {
+          let best = null, score = Infinity;
+          for (const candidate of available) {
+            if (used.has(candidate) || candidate.start.y > target.y - 18) continue;
+            const distance = Math.abs(candidate.start.x - target.x)
+              + .13 * (target.y - candidate.start.y);
+            if (distance < score) { score = distance; best = candidate; }
+          }
+          if (!best) continue;
+          used.add(best);
+          best.p.target = target;
+          best.p.release = best.release;
+          best.p.start = best.start;
+          best.p.arrival = rand(2.75, 3.75) + .18 * target.y / height;
+        }
+        heartFirework = { x: ox, y: oy, started: performance.now(), particles, origin };
+        burst(ox, oy, 170, ['#ffffff', '#ffe7ac', '#ff86ba']);
+      }
+
+      function paintSparks(dt, now) {
+        const gravity = 290;
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const p = sparks[i]; p.age += dt;
+          if (p.age >= p.life) { sparks.splice(i, 1); continue; }
+          const friction = Math.pow(p.drag, dt * 60);
+          p.vx *= friction; p.vy = p.vy * friction + gravity * dt;
+          p.x += p.vx * dt; p.y += p.vy * dt;
+          paintSpark(p.x, p.y, p.size, p.color, Math.sin(Math.PI * p.age / p.life));
+        }
+        if (heartFirework) {
+          const age = (now - heartFirework.started) / 1000;
+          for (const p of heartFirework.particles) {
+            let x, y, alpha;
+            if (p.target && age >= p.release) {
+              const k = clamp((age - p.release) / (p.arrival - p.release));
+              const steer = ease(k);
+              x = p.start.x + (p.target.x - p.start.x) * steer;
+              // Downward motion continues throughout the fall.
+              y = p.start.y + (p.target.y - p.start.y) * k * (.55 + .45 * k);
+              alpha = 1 - ease((age - 4.12) / .7);
+              if (k < 1) {
+                ctx.globalAlpha = alpha * .32; ctx.strokeStyle = p.color; ctx.lineWidth = .8;
+                ctx.beginPath(); ctx.moveTo(x, y);
+                ctx.lineTo(x - (p.target.x - p.start.x) * .012, y - 5 - 7 * k); ctx.stroke();
+              }
+            } else {
+              const form = ease((age - p.delay) / .88);
+              if (form <= 0) continue;
+              const pos = heartFirework.origin(p, age);
+              x = pos.x; y = pos.y;
+              const fall = Math.max(0, age - p.delay - 1.15);
+              alpha = clamp(1 - fall / 2.4) * (1 - ease((age - 2.2) / 1.25));
+              if (fall > .08 && p.size > 1.6 && alpha > .02) {
+                ctx.globalAlpha = alpha * .38; ctx.strokeStyle = p.color; ctx.lineWidth = .85;
+                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - p.drift * .16, y - Math.min(16, fall * 13)); ctx.stroke();
+              }
+            }
+            const twinkle = .72 + .28 * Math.sin(now * .009 + p.phase);
+            const focus = p.target ? ease((age - p.release) / (p.arrival - p.release)) : 0;
+            paintSpark(x, y, p.size * (1 - .60 * focus), p.color, alpha * twinkle);
+            if (focus > .5) {
+              ctx.globalAlpha = alpha * focus * .85; ctx.fillStyle = '#fff4df';
+              ctx.fillRect(x - .65, y - .65, 1.3, 1.3);
+            }
+          }
+          if (age > 4.85) heartFirework = null;
+        }
+        ctx.globalAlpha = 1;
+      }
+      function frame(now) {
+        const dt = Math.min(.04, Math.max(0, (now - previousFrame) / 1000));
+        previousFrame = now;
+        const t = elapsed(now);
+
+        if (scene === 'intro' || scene === 'bloom' || scene === 'ring') {
+          backgroundPink();
+          if (scene !== 'intro') backgroundBloom(scene === 'bloom' ? ease(t / .95) : 1);
+          const cx = width * .5, cy = height * .47;
+          if (scene === 'intro') {
+            const heartSize = Math.min(width, height) * .19;
+            drawHeart(cx, height * .5, heartSize, 1, t);
+            drawGlint(cx - heartSize * 1.08, height * .5 - heartSize * .36, 5 + Math.sin(t * 3) * 1.5, '#fff7fc', .72);
+            drawGlint(cx + heartSize * .99, height * .5 + heartSize * .12, 3.5 + Math.sin(t * 4 + 1) * 1.2, '#ffe9f2', .62);
+          }
+          if (scene === 'bloom') drawTulip(cx, cy, clamp(t / 5.8));
+          if (scene === 'ring') {
+            drawRing(cx, cy, clamp(t / 2.8), t);
+          }
+          paintSparks(dt, now);
+          if (scene === 'bloom' && t > 5.8) setScene('ring');
+          if (scene === 'ring' && t > 3.0) { setScene('diamond'); vibrateExplosion(); burst(width * .5, tulipLayout(cx, cy).base - tulipLayout(cx, cy).h * .87 - 55 * clamp(Math.min(width, height) / 590, .72, 1.3), 145, ['#ffffff', '#c8f5ff', '#ffe7a5']); }
+        } else if (scene === 'diamond') {
+          const fade = 1 - ease((t - .35) / 1.45);
+          backgroundNight(now, 1 - fade);
+          const flash = Math.max(0, 1 - Math.abs(t - .38) / .34);
+          if (flash > 0) { ctx.fillStyle = `rgba(255,250,255,${flash * .98})`; ctx.fillRect(0, 0, width, height); }
+          paintSparks(dt, now);
+          if (t > 2.05) { setScene('fireworks'); makeHeartFirework(); }
+        } else if (scene === 'fireworks' || scene === 'accepted') {
+          backgroundNight(now, 1);
+          paintSparks(dt, now);
+          if (scene === 'fireworks' && heartFirework && (now - heartFirework.started) / 1000 > 4.12) {
+            questionUI.classList.add('is-visible'); questionUI.setAttribute('aria-hidden', 'false');
+          }
+        }
+
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+
+      document.getElementById('start-button').addEventListener('click', () => {
+        if (scene !== 'intro') return;
+        startBackgroundAudio();
+        startScreen.classList.add('is-hidden');
+        setScene('bloom');
+      });
+
+      noButton.addEventListener('click', (event) => {
+        if (scene !== 'fireworks') return;
+        vibrateExplosion();
+        const box = noButton.getBoundingClientRect();
+        burst(box.left + box.width / 2, box.top + box.height / 2, 50, ['#ff92bd', '#ffffff', '#ffd98c']);
+        const bounds = dock.getBoundingClientRect();
+        yesAttempts++;
+        const growth = Math.min(1 + yesAttempts * .2, 2.4);
+        yesButton.style.setProperty('--yes-scale', growth.toFixed(2));
+        // Keep the runaway button reachable even after the "Sí" button has grown.
+        const yesCenterX = bounds.left + bounds.width * .35;
+        const yesCenterY = bounds.top + bounds.height * .5;
+        const yesHalfW = yesButton.offsetWidth * growth / 2;
+        const yesHalfH = yesButton.offsetHeight * growth / 2;
+        const noHalfW = noButton.offsetWidth / 2;
+        const noHalfH = noButton.offsetHeight / 2;
+        let chosen = null;
+        for (let tries = 0; tries < 60; tries++) {
+          const left = rand(.55, .9) * bounds.width;
+          const top = rand(.08, .92) * bounds.height;
+          const x = bounds.left + left, y = bounds.top + top;
+          const separated = Math.abs(x - yesCenterX) >= yesHalfW + noHalfW + 8 ||
+            Math.abs(y - yesCenterY) >= yesHalfH + noHalfH + 8;
+          const onScreen = x - noHalfW >= 4 && x + noHalfW <= width - 4 && y - noHalfH >= 4 && y + noHalfH <= height - 4;
+          if (separated && onScreen) { chosen = { left, top }; break; }
+        }
+        if (!chosen) chosen = { left: bounds.width * .89, top: bounds.height * .94 };
+        noButton.style.left = `${chosen.left}px`;
+        noButton.style.top = `${chosen.top}px`;
+      });
+
+      yesButton.addEventListener('click', () => {
+        if (scene !== 'fireworks') return;
+        vibrateExplosion();
+        const box = yesButton.getBoundingClientRect();
+        burst(box.left + box.width / 2, box.top + box.height / 2, 155, ['#fff7d3', '#ffcf79', '#ff75b0', '#ffffff']);
+        questionUI.classList.remove('is-visible'); questionUI.setAttribute('aria-hidden', 'true');
+        finalScreen.classList.add('is-visible'); finalScreen.setAttribute('aria-hidden', 'false');
+        finalMessage.textContent = ''; finalLive.textContent = '';
+        setScene('accepted');
+        playVoiceAudio();
+        clearTimeout(typingTimer);
+        let i = 0;
+        const typeNext = () => {
+          if (i < message.length) {
+            finalMessage.textContent = message.slice(0, ++i);
+            typingTimer = setTimeout(typeNext, i < 8 ? 115 : 82);
+          } else {
+            finalLive.textContent = message;
+          }
+        };
+        typingTimer = setTimeout(typeNext, 1050);
+      });
+    })();
+  </script>
+</body>
+</html>
